@@ -46,6 +46,23 @@ func (s *Service) HandleUpstreamCallback(procurementOrderID uint, upstreamStatus
 			// Leave the procurement nonterminal so polling can resume after release.
 			return procurementcontract.ErrOrderRiskHeld
 		}
+		if local.Status != constants.OrderStatusPaid && local.Status != constants.OrderStatusFulfilling {
+			return nil
+		}
+		if local.ParentID != nil {
+			parent, err := s.orderRepo.GetByID(*local.ParentID)
+			if err != nil {
+				return err
+			}
+			if parent == nil {
+				return procurementcontract.ErrOrderNotFound
+			}
+			switch parent.Status {
+			case constants.OrderStatusPaid, constants.OrderStatusFulfilling, constants.OrderStatusPartiallyDelivered:
+			default:
+				return nil
+			}
+		}
 		// 先创建交付记录（幂等），再推进采购单状态；写入失败时采购单保持非终态以便上游重试
 		if fulfillment != nil && s.orderLifecycle != nil {
 			if err := s.createUpstreamFulfillment(procOrder.LocalOrderID, fulfillment, now); err != nil {

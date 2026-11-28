@@ -205,3 +205,36 @@ func TestSyncAcceptedOrders_RequeuesStalledSubmissions(t *testing.T) {
 		t.Fatalf("expected only stalled procurement %d requeued (fresh %d skipped), got %v", stalled.ID, fresh.ID, queue.submitted)
 	}
 }
+
+func TestSyncGPTGETStringOrderNumber(t *testing.T) {
+	db := setupProcurementTestDB(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/api/v1/open/redemptions/orders/AP-test" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		fmt.Fprint(w, `{"ok":true,"data":{"order_no":"AP-test","code":"test-only","financial_status":"paid","progress_status":"unused"}}`)
+	}))
+	defer server.Close()
+	connections := newTestSiteConnectionService(db, "test-key", t.TempDir())
+	conn, err := connections.Create(siteconnectionapp.CreateInput{Name: "string-id", BaseURL: server.URL, ApiKey: "key", ApiSecret: "secret", Protocol: constants.ConnectionProtocolGptget})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range []string{"fulfilling", "refunded", "delivered"} {
+		order := createProcTestOrder(t, db, "string-"+status, status, constants.FulfillmentTypeUpstream)
+		proc := createTestProcurementOrder(t, db, conn.ID, order.ID, order.OrderNo, "accepted")
+		db.Model(proc).Update("upstream_order_no", "AP-test")
+	}
+	newTestProcurementService(db, connections).SyncAcceptedOrders()
+	var rows []ProcurementOrder
+	db.Find(&rows)
+	for _, row := range rows {
+		if row.LocalOrderNo == "string-fulfilling" {
+			if row.Status != "fulfilled" || row.UpstreamPayload != "test-only" {
+				t.Fatal("missing fulfillment")
+			}
+		} else if row.Status != "accepted" || row.UpstreamPayload != "" {
+			t.Fatal("terminal order changed")
+		}
+	}
+}

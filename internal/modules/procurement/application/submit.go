@@ -153,6 +153,11 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 		"updated_at": now,
 	})
 
+	// 字符串订单号的采购可立即按原单查码，未就绪时由轮询继续跟进。
+	if resp.OrderID == 0 && resp.OrderNo != "" {
+		return s.PollUpstreamStatus(procOrder.ID)
+	}
+
 	// 入队轮询任务（30s 延迟，作为回调的 fallback）
 	if s.queue != nil {
 		_ = s.queue.EnqueuePoll(procOrder.ID, 30*time.Second)

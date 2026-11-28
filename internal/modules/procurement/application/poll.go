@@ -183,7 +183,7 @@ func (s *Service) requeueStalledSubmissions() {
 }
 
 func (s *Service) syncAcceptedOrder(ctx context.Context, procOrder *procurementdomain.Order) {
-	if procOrder.UpstreamOrderID == 0 {
+	if procOrder.UpstreamOrderID == 0 && strings.TrimSpace(procOrder.UpstreamOrderNo) == "" {
 		return
 	}
 	connection, err := s.connections.Open(procOrder.ConnectionID)
