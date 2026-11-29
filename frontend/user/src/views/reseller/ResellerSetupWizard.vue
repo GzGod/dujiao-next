@@ -1,141 +1,126 @@
 <template>
-  <div class="space-y-5">
-    <header>
-      <p class="text-sm text-muted-foreground">{{ profileDomain }}</p>
-      <h1 class="text-3xl font-bold">{{ w('title') }}</h1>
-    </header>
-    <div class="setup-grid"><section class="setup-panel"><nav class="setup-steps" :aria-label="w('title')">
-      <Button v-for="(name, index) in labels" :key="name" :variant="step === index ? 'default' : 'outline'"
-        :aria-current="step === index ? 'step' : undefined" @click="selectStep(index)">
-        <span>{{ index + 1 }}</span> {{ name }}
-      </Button>
-    </nav>
-    <p v-if="notice" role="status" class="text-sm text-foreground">{{ notice }}</p>
-    <p v-if="busy">{{ t('resellerConsole.common.loading') }}</p>
-    <template v-else-if="step !== null">
-      <form v-if="step === 0" class="appearance" @submit.prevent="saveAppearance">
-        <h2>{{ w('look') }}</h2>
-        <label>{{ t('personalCenter.reseller.siteConfig.fields.siteName') }}<Input v-model.trim="name" required maxlength="120" /></label>
-        <label>{{ t('resellerFrontend.color') }}</label>
-        <div class="swatches"><button v-for="c in colors" :key="c" type="button" :aria-label="c" :aria-pressed="color===c" :style="{background:c}" @click="color=c">{{ color===c?'✓':'' }}</button><input type="color" v-model="color" :aria-label="t('resellerFrontend.color')" /><code>{{ color }}</code></div>
-        <ResellerImageField v-model="logo" wide :label="t('personalCenter.reseller.siteConfig.fields.logo')" @uploading="logoBusy=$event" />
-        <ResellerImageField v-model="icon" :label="t('personalCenter.reseller.siteConfig.fields.favicon')" :hint="t('personalCenter.reseller.siteConfig.faviconHint')" @uploading="iconBusy=$event" />
-        <Button type="submit" :disabled="saving || logoBusy || iconBusy || !name">{{ t('personalCenter.reseller.siteConfig.save') }} →</Button>
-      </form>
-      <template v-if="step === 1">
-        <ResellerProductSettingsPanel embedded />
-        <Button @click="checkProducts">{{ w('continue') }}</Button>
-      </template>
-      <template v-if="step === 2">
-        <ResellerDomains />
-        <Button @click="refresh(true)">{{ w('check') }}</Button>
-      </template>
-      <section v-if="step === 3" class="space-y-4 rounded-xl border bg-card p-6">
-        <h2 class="text-xl font-bold">{{ w('ready') }}</h2>
-        <a v-if="profileDomain" class="block text-primary underline" :href="'https://' + profileDomain" target="_blank" rel="noopener">{{ profileDomain }} ↗</a>
-        <Button as-child><RouterLink to="/reseller">{{ t('resellerConsole.nav.dashboard') }}</RouterLink></Button>
-      </section>
-    </template>
-    <Button v-else variant="outline" @click="initialize">{{ t('orders.filters.refresh') }}</Button>
-    </section><aside class="setup-preview" v-if="step !== null">
-      <div class="preview-tab"><img :src="icon ? getImageUrl(icon) : '/favicon.svg'" alt="" />{{ name || profileDomain }}</div>
-      <div class="preview-store" :style="{borderTopColor:color}">
-        <img :src="logo ? getImageUrl(logo) : defaultLogo" :alt="name" /><h2>{{ name || profileDomain }}</h2><small>{{ profileDomain }}</small>
-        <div v-for="row in previewProducts" :key="row.product.id" class="preview-product"><span>{{ getLocalizedText(row.product.title, locale) }}</span><b :style="{color}">{{ summarizeProductEffectivePrice(row) }}</b></div>
-      </div>
-    </aside></div>
+  <StoreBuilder v-if="loaded" v-model="state" v-model:lang="lang" v-model:note="notice"
+    :domain="domain?.domain || snapshot.profile?.apply_domain || ''" :records="records" :busy="busy"
+    @advance="advance" @verify="verify" @upload="upload" @workspace="router.push('/reseller')" />
+  <div v-else class="p-6" role="status">{{ notice || t('resellerConsole.common.loading') }}
+    <button v-if="notice" @click="initialize">{{ t('orders.filters.refresh') }}</button>
   </div>
 </template>
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { resellerAPI, type ResellerManagementSnapshotData } from '../../api'
-import { Button } from '@/components/ui/button'
-import ResellerImageField from '../../components/reseller/ResellerImageField.vue'
-import { Input } from '@/components/ui/input'
-import { getImageUrl } from '../../utils/image'
-import { useTheme } from '../../utils/theme'
-import { countListedSkus, summarizeProductEffectivePrice } from '../../utils/resellerProductSettings'
-import type { ResellerSiteConfigData, ResellerProductSettingDetailData } from '../../api/types'
-
-import ResellerProductSettingsPanel from '../personal/ResellerProductSettingsPanel.vue'
-import ResellerDomains from './ResellerDomains.vue'
-import { getOnboardingProgress } from '../../utils/resellerOnboarding'
-
-const props = defineProps<{ snapshot: ResellerManagementSnapshotData }>()
+import StoreBuilder from '../../components/reseller/StoreBuilder.vue'
+import '../../templates/xgai/styles/xgai.css'
+import { resellerAPI } from '../../api'
+import type { ResellerManagementSnapshotData, ResellerProductSettingDetailData, ResellerProductSettingPayloadItem, ResellerProductSettingData } from '../../api/types'
+import { useAppStore } from '../../stores/app'
 import { getLocalizedText } from '../../utils/resellerSiteConfig'
-const { t, locale } = useI18n()
-const { theme } = useTheme()
-const defaultLogo = computed(() => theme.value === 'dark' ? '/brand/xuegaoai-horizontal-dark-0333e3dc29.svg' : '/brand/xuegaoai-horizontal-04f33b87fb.svg')
-const colors = ['#0071e3','#7946c7','#147a63','#a53c56','#e35724','#ad7100','#06889e','#484caa','#cc3985','#384350']
-const name = ref(''), logo = ref(''), icon = ref(''), color = ref('#0071e3')
-const saving = ref(false), logoBusy = ref(false), iconBusy = ref(false)
-const previewProducts = ref<ResellerProductSettingDetailData[]>([])
-async function loadPreview() {
-  const result = await resellerAPI.productSettings({page:1,page_size:6})
-  previewProducts.value = (result.data.data || []).filter((row: ResellerProductSettingDetailData) => row.product_setting?.is_listed !== false && countListedSkus(row)>0)
+import { getOnboardingProgress } from '../../utils/resellerOnboarding'
+import { isStorefrontReady } from '../../utils/resellerWorkspace'
+
+const props = defineProps<{snapshot:ResellerManagementSnapshotData}>()
+const router = useRouter(), app = useAppStore()
+const { t } = useI18n()
+const lang = computed({get:()=>app.locale as 'zh-CN'|'zh-TW'|'en-US',set:value=>app.setLocale(value)})
+const current = ref(props.snapshot)
+const domain = computed(()=>current.value.profile?.apply_domain
+  ? current.value.domains.find(row=>row.domain===current.value.profile?.apply_domain)
+  : current.value.domains.find(row=>row.is_primary))
+const records = computed(()=>{
+  const dns=domain.value?.dns
+  if(!dns)return []
+  const address={type:dns.a?'A':'CNAME',host:dns.record_name || '@',value:dns.a || dns.cname}
+  const proof=dns.txt_host?[{type:'TXT',host:dns.txt_host,value:dns.txt_value}]:[]
+  if(dns.a && dns.txt_host?.startsWith('_acme-challenge.'))return dns.status==='pending_tls'?proof:[address]
+  return [address,...proof].filter(row=>row.value)
+})
+interface ProductRow {
+  key:string; title:string; listed:boolean; price:number; cost:string
+  productId:number; skuId:number; originalPrice:number; originalListed:boolean; rule?:ResellerProductSettingData
 }
-async function saveAppearance() {
-  if (saving.value || logoBusy.value || iconBusy.value || !name.value) return
-  saving.value = true
+const state=ref({step:0,name:'',color:'#0071e3',logo:'',favicon:'',verified:false,products:[] as ProductRow[]})
+const busy=ref(false), loaded=ref(false), notice=ref('')
+function failure(error:unknown){notice.value=error instanceof Error ? error.message : t('personalCenter.common.saveFailed')}
+async function initialize(){
+  busy.value=true; notice.value=''
   try {
-    const current: ResellerSiteConfigData | undefined = (await resellerAPI.siteConfig()).data.data?.config
-    await resellerAPI.updateSiteConfig({...current,site_name:name.value,logo:logo.value,favicon:icon.value,
-      theme:{...current?.theme,template:current?.theme?.template || 'inherit',primary_color:color.value}})
-    selectStep(1)
-  } catch { notice.value = t('personalCenter.common.saveFailed') }
-  finally { saving.value = false }
+    const [appearance,progress]=await Promise.all([resellerAPI.siteConfig(),getOnboardingProgress(current.value)])
+    const config=appearance.data.data?.config
+    const products:ProductRow[]=[]
+    for(let page=1;;page++){
+      const result=await resellerAPI.productSettings({page,page_size:50})
+      const details:ResellerProductSettingDetailData[]=result.data.data
+      for(const item of details){
+        const skus=item.skus.filter(s=>s.is_active)
+        for(const sku of (item.skus.length ? skus : [undefined])){
+          const rule=sku?.setting || item.product_setting
+          const cost=sku?.base_price_amount || item.product.price_amount
+          const price=Number(sku?.effective_price_amount || rule?.effective_price_amount || cost)
+          const listed=rule?.is_listed!==false
+          const title=getLocalizedText(item.product.title,lang.value)+(skus.length>1?' · '+sku?.sku_code:'')
+          products.push({key:item.product.id+'-'+(sku?.id || 0),title,price,listed,cost,productId:item.product.id,skuId:sku?.id || 0,originalPrice:price,originalListed:listed,rule})
+        }
+      }
+      if(page>=(result.data.pagination?.total_page || 1))break
+    }
+    state.value={name:config?.site_name || '',color:config?.theme?.primary_color || '#0071e3',logo:config?.logo || '',favicon:config?.favicon || '',products,verified:progress.domainReady,step:!progress.appearance?0:!progress.products?1:!progress.domainReady?2:3}
+    loaded.value=true
+  }catch(error){failure(error)}finally{busy.value=false}
 }
-const w = (key: string) => t('storefrontSetup.' + key)
-const labels = computed(() => [w('look'), w('products'), w('dns')])
-const profileDomain = computed(() => props.snapshot.profile?.apply_domain || props.snapshot.domains.find(item => item.is_primary)?.domain)
-const busy = ref(false)
-const step = ref<number | null>(null)
-const notice = ref('')
-function selectStep(index: number) { step.value = index; notice.value = '' }
-async function refresh(checkDomain = false) {
-  busy.value = true
-  try {
-    const latest = checkDomain ? (await resellerAPI.managementProfile()).data.data : props.snapshot
-    const progress = await getOnboardingProgress(latest)
-    selectStep(!progress.appearance ? 0 : !progress.products ? 1 : !progress.domainReady ? 2 : 3)
-    if (checkDomain && step.value === 2) notice.value = w('wait')
-  } catch { notice.value = w('error') }
-  finally { busy.value = false }
+async function saveProducts(){
+  const grouped=new Map<number,ResellerProductSettingPayloadItem[]>()
+  for(const row of state.value.products){
+    const changedPrice=row.price!==row.originalPrice
+    if(row.rule?.id && !changedPrice && row.originalListed===row.listed)continue
+    const rule=row.rule
+    const settings=grouped.get(row.productId) || []
+    settings.push({sku_id:row.skuId,is_listed:row.listed,pricing_mode:changedPrice?'fixed_price':rule?.pricing_mode || 'inherit',
+      fixed_price_amount:changedPrice?row.price.toFixed(2):rule?.fixed_price_amount || '0',markup_percent:rule?.markup_percent || '0',
+      fixed_markup_amount:rule?.fixed_markup_amount || '0',sort_order:rule?.sort_order || 0})
+    grouped.set(row.productId,settings)
+  }
+  for(const [id,settings] of grouped) {
+    await resellerAPI.updateProductSettings(id,{settings})
+    for (const setting of settings) {
+      const row = state.value.products.find(item=>item.productId===id && item.skuId===setting.sku_id)!
+      row.rule={...row.rule,...setting,product_id:id}
+      row.originalPrice=row.price
+      row.originalListed=row.listed
+    }
+  }
 }
-async function checkProducts() {
-  try {
-    if ((await getOnboardingProgress(props.snapshot)).products) { selectStep(2); await loadPreview() }
-    else notice.value = w('needProduct')
-  } catch { notice.value = w('error') }
+async function advance(){
+  if(busy.value)return
+  busy.value=true;notice.value=''
+  try{
+    if(state.value.step===0){
+      const config=(await resellerAPI.siteConfig()).data.data?.config
+      await resellerAPI.updateSiteConfig({...config,site_name:state.value.name,logo:state.value.logo,favicon:state.value.favicon,
+        theme:{...config?.theme,template:config?.theme?.template || 'inherit',primary_color:state.value.color}})
+    }else if(state.value.step===1){await saveProducts()}
+    else if(!state.value.verified)return
+    state.value.step++
+  }catch(error){failure(error)}finally{busy.value=false}
 }
-async function initialize() {
-  try {
-    const config = (await resellerAPI.siteConfig()).data.data?.config
-    name.value = config?.site_name || ''
-    logo.value = config?.logo || ''
-    icon.value = config?.favicon || ''
-    color.value = config?.theme?.primary_color || colors[0]!
-  } catch { notice.value = w('error'); return }
-  await refresh()
-  await loadPreview().catch(() => {})
+async function verify(){
+  if(busy.value)return
+  busy.value=true
+  try{
+    if(domain.value?.id) await resellerAPI.recheckDomain(domain.value.id)
+    current.value=(await resellerAPI.managementProfile()).data.data
+    state.value.verified=!!domain.value && isStorefrontReady(domain.value)
+    notice.value=state.value.verified?'':t('storefrontSetup.wait')
+  }catch(error){failure(error)}finally{busy.value=false}
+}
+async function upload(file:File,field:'logo'|'favicon'){
+  if(busy.value)return
+  busy.value=true
+  try{
+    const url=(await resellerAPI.uploadImage(file)).data.data?.url
+    if(!url)throw new Error(t('personalCenter.reseller.siteConfig.uploadFailed'))
+    state.value[field]=url;notice.value=''
+  }catch(error){failure(error)}finally{busy.value=false}
 }
 onMounted(initialize)
 </script>
-
-<style scoped>
-.setup-grid{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:28px;align-items:start}
-.setup-panel,.setup-preview{overflow:hidden;min-width:0;border:1px solid var(--color-border);border-radius:20px;background:var(--color-card)}
-.setup-steps,.preview-tab,.swatches,.preview-product{display:flex;align-items:center;gap:10px}
-.setup-steps{flex-wrap:wrap;padding:14px;border-bottom:1px solid var(--color-border)}
-.setup-steps button{background:transparent;color:var(--color-muted-foreground);border:0;box-shadow:none;padding:4px}
-.setup-steps button[aria-current]{color:var(--color-foreground)}
-.setup-steps span{border-radius:50%;background:var(--color-muted);min-width:24px;padding:2px}
-.setup-steps [aria-current] span{background:var(--color-foreground);color:var(--color-background)}
-.appearance,.preview-store{padding:clamp(16px,3vw,28px)}
-.appearance{display:grid;gap:14px}.appearance label{display:grid;gap:6px}
-h2{font-size:23px;font-weight:700}.swatches{flex-wrap:wrap}.swatches button,.swatches input{height:26px;width:26px;border-radius:50%;color:white}.appearance>button{justify-self:end;border-radius:999px}
-.preview-tab{padding:12px 18px;font-size:12px;background:var(--color-muted)}.preview-tab img{width:16px;height:16px;object-fit:contain}
-.preview-store{border-top:3px solid}.preview-store>img{max-width:150px;height:38px;object-fit:contain;margin-bottom:16px}.preview-product{justify-content:space-between;border-top:1px solid var(--color-border);margin-top:12px;padding-top:12px}
-@media(max-width:860px){.setup-grid{grid-template-columns:minmax(0,1fr)}}
-</style>

@@ -1,8 +1,8 @@
 <template>
   <div class="flex min-h-screen flex-col bg-background">
-    <ResellerConsoleTopbar :title="currentTitle" :nav-groups="navGroups" />
+    <ResellerConsoleTopbar v-if="!builderPage" :title="currentTitle" :nav-groups="navGroups" />
 
-    <div class="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-0 lg:px-6 lg:py-6">
+    <div :class="builderPage ? 'w-full' : 'mx-auto flex w-full max-w-7xl flex-1 gap-6 px-0 lg:px-6 lg:py-6'">
       <aside v-if="route.path !== '/reseller/apply'" class="hidden w-60 shrink-0 lg:block">
         <div class="sticky top-20 rounded-xl border bg-card p-3 shadow-sm">
           <nav class="space-y-4">
@@ -33,7 +33,7 @@
         </div>
       </aside>
 
-      <main class="min-w-0 flex-1 px-4 py-6 lg:px-0 lg:py-0">
+      <main :class="builderPage ? 'min-w-0' : 'min-w-0 flex-1 px-4 py-6 lg:px-0 lg:py-0'">
         <ResellerPageState v-if="!profileReady || profileLoading" loading :title="t('resellerConsole.common.loading')" />
         <RouterView v-else-if="canRenderCurrentModule" />
         <Card v-else class="p-6 sm:p-8">
@@ -80,6 +80,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { snapshot, loading: profileLoading, state: profileState, load: loadProfile } = useResellerProfile()
+const builderPage = computed(() => route.path === '/reseller/apply' && profileState.value.profileStatus === 'active')
 const profileReady = ref(false)
 
 type NavDef = { to: string; label: string; icon: Component }

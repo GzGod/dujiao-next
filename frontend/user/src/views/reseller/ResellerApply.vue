@@ -1,5 +1,5 @@
 <template>
-  <section class="mx-auto w-full max-w-5xl space-y-5">
+  <section :class="state.profileStatus === 'active' ? 'w-full' : 'mx-auto w-full max-w-5xl space-y-5'">
     <ResellerPageState v-if="loading" loading :title="t('resellerConsole.common.loading')" />
     <Card v-else-if="error || !snapshot" class="space-y-4 p-6" role="alert">
       <p>{{ t('personalCenter.common.loadFailed') }}</p>
