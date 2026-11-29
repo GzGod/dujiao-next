@@ -53,7 +53,7 @@ export default defineConfig(({ mode }) => ({
     allowedHosts: ['.dujiao.test'],
     proxy: {
       // changeOrigin 必须为 false：保留原始子域名 Host，后端才能据此解析分销商租户
-      '/api': {
+      '/api/': {
         target: 'http://localhost:8080',
         changeOrigin: false,
       },

@@ -26,12 +26,17 @@ func NewService(credRepo apicredentialcontract.Repository) *Service {
 
 // Apply 用户申请 API 对接权限
 func (s *Service) Apply(userID uint) (*apicredentialdomain.ApiCredential, error) {
+	return s.ApplyWithReason(userID, "")
+}
+
+func (s *Service) ApplyWithReason(userID uint, reason string) (*apicredentialdomain.ApiCredential, error) {
 	existing, err := s.credRepo.GetAnyByUserID(userID)
 	if err != nil {
 		return nil, err
 	}
 
 	if existing != nil {
+		existing.ApplyReason = reason
 		if existing.DeletedAt != nil {
 			if err := resetApiCredentialForReapply(existing); err != nil {
 				return nil, err
@@ -66,9 +71,10 @@ func (s *Service) Apply(userID uint) (*apicredentialdomain.ApiCredential, error)
 		return nil, err
 	}
 	cred := &apicredentialdomain.ApiCredential{
-		UserID: userID,
-		ApiKey: apiKey,
-		Status: constants.ApiCredentialStatusPendingReview,
+		ApplyReason: reason,
+		UserID:      userID,
+		ApiKey:      apiKey,
+		Status:      constants.ApiCredentialStatusPendingReview,
 	}
 	if err := s.credRepo.Create(cred); err != nil {
 		return nil, err

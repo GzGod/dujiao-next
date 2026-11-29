@@ -363,6 +363,10 @@ onMounted(async () => {
             </Badge>
             <span class="text-muted-foreground">{{ t('apiCredentials.columns.isActive') }}</span>
             <span>{{ detailCred.is_active ? 'ON' : 'OFF' }}</span>
+            <template v-if="detailCred.apply_reason">
+              <span class="text-muted-foreground">{{ t('apiCredentials.detail.applyReason') }}</span>
+              <span class="whitespace-pre-wrap break-words">{{ detailCred.apply_reason }}</span>
+            </template>
             <template v-if="detailCred.reject_reason">
               <span class="text-muted-foreground">{{ t('apiCredentials.detail.rejectReason') }}</span>
               <span class="text-destructive">{{ detailCred.reject_reason }}</span>

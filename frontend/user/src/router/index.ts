@@ -291,8 +291,14 @@ const router = createRouter({
             redirect: { path: '/', hash: '#check' },
         },
         {
+            path: '/partner/apply',
+            name: 'partner-apply',
+            component: () => import('../templates/xgai/PartnerApply.vue'),
+        },
+        {
             path: '/api-docs',
             name: 'api-docs',
+            meta: { requiresUserAuth: true },
             component: () => import('../views/ApiDocs.vue'),
         },
         {

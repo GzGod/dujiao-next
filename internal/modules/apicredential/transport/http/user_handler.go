@@ -1,7 +1,12 @@
 package apicredentialhttp
 
 import (
+	_ "embed"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"strings"
+	"unicode/utf8"
 
 	apicredentialdomain "github.com/dujiao-next/internal/modules/apicredential/domain"
 
@@ -16,7 +21,7 @@ import (
 // UserService 是用户中心 API 凭证接口实际使用的应用能力。
 type UserService interface {
 	GetByUserID(userID uint) (*apicredentialdomain.ApiCredential, error)
-	Apply(userID uint) (*apicredentialdomain.ApiCredential, error)
+	ApplyWithReason(userID uint, reason string) (*apicredentialdomain.ApiCredential, error)
 	RegenerateByUserID(userID uint) (string, error)
 	SetActiveByUserID(userID uint, active bool) error
 }
@@ -78,7 +83,19 @@ func (h *UserHandler) ApplyApiCredential(c *gin.Context) {
 		return
 	}
 
-	cred, err := h.service.Apply(userID)
+	var req struct {
+		Reason string `json:"reason"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+	reason := strings.TrimSpace(req.Reason)
+	if reason == "" || utf8.RuneCountInString(reason) > 500 {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	cred, err := h.service.ApplyWithReason(userID, reason)
 	if err != nil {
 		switch {
 		case errors.Is(err, apicredentialcontract.ErrExists):
@@ -153,4 +170,25 @@ func (h *UserHandler) UpdateMyApiCredentialStatus(c *gin.Context) {
 	}
 
 	response.Success(c, gin.H{"updated": true})
+}
+
+//go:embed docs/guide.json
+var partnerGuide json.RawMessage
+
+func (h *UserHandler) GetPartnerGuide(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	cred, err := h.service.GetByUserID(uid)
+	if err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.api_credential_fetch_failed", err)
+		return
+	}
+	if cred == nil || cred.Status != constants.ApiCredentialStatusApproved || !cred.IsActive {
+		c.AbortWithStatusJSON(http.StatusForbidden, response.Response{StatusCode: response.CodeForbidden, Msg: "API access approval required"})
+		return
+	}
+	response.Success(c, partnerGuide)
 }

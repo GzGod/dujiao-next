@@ -62,10 +62,10 @@
             <Label class="block text-sm font-semibold text-foreground">
               {{ t('personalCenter.reseller.applyReasonPlaceholder') }}
             </Label>
-            <Textarea v-model.trim="reason" rows="6" maxlength="500" :disabled="submitting" />
+            <Textarea required v-model.trim="reason" rows="6" maxlength="500" :disabled="submitting" />
             <div class="flex items-center justify-between gap-3">
               <span class="text-xs text-muted-foreground">{{ reason.length }}/500</span>
-              <Button type="submit" :disabled="submitting">
+              <Button type="submit" :disabled="submitting || !reason">
                 {{ submitting ? t('personalCenter.reseller.applying') : t('personalCenter.reseller.applySubmit') }}
               </Button>
             </div>

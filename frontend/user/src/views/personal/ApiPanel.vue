@@ -26,7 +26,10 @@
             <p class="text-sm text-muted-foreground">
               {{ t('personalCenter.apiPanel.noCredential') }}
             </p>
-            <Button type="button" :disabled="submitting" class="mt-4 font-bold" @click="handleApply">
+            <label class="mt-3 block text-sm">{{ t('personalCenter.reseller.applyReasonPlaceholder') }}
+              <textarea v-model.trim="reason" required maxlength="500" rows="3" class="block w-full rounded-lg border bg-background p-2" />
+            </label>
+            <Button type="button" :disabled="submitting || !reason" class="mt-4 font-bold" @click="handleApply">
               {{ submitting ? t('personalCenter.apiPanel.applying') : t('personalCenter.apiPanel.apply') }}
             </Button>
           </div>
@@ -55,7 +58,10 @@
                 <p v-if="credential.reject_reason" class="mt-1 text-sm text-muted-foreground">
                   {{ t('personalCenter.apiPanel.rejectReason', { reason: credential.reject_reason }) }}
                 </p>
-                <Button type="button" :disabled="submitting" class="mt-4 font-bold" @click="handleApply">
+                <label class="mt-3 block text-sm">{{ t('personalCenter.reseller.applyReasonPlaceholder') }}
+              <textarea v-model.trim="reason" required maxlength="500" rows="3" class="block w-full rounded-lg border bg-background p-2" />
+            </label>
+            <Button type="button" :disabled="submitting || !reason" class="mt-4 font-bold" @click="handleApply">
                   {{ submitting ? t('personalCenter.apiPanel.applying') : t('personalCenter.apiPanel.reapply') }}
                 </Button>
               </div>
@@ -276,11 +282,13 @@ const loadCredential = async () => {
   }
 }
 
+const reason = ref('')
 const handleApply = async () => {
   submitting.value = true
   panelAlert.value = null
   try {
-    await apiCredentialAPI.apply()
+    await apiCredentialAPI.apply(reason.value)
+    reason.value = ''
     panelAlert.value = {
       level: 'success',
       message: t('personalCenter.apiPanel.applySuccess'),

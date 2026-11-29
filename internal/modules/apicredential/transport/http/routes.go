@@ -13,6 +13,7 @@ func RegisterAdminRoutes(admin gin.IRoutes, handler *AdminHandler) {
 }
 
 func RegisterUserRoutes(user gin.IRoutes, handler *UserHandler) {
+	user.GET("/api-credential/docs", handler.GetPartnerGuide)
 	user.GET("/api-credential", handler.GetMyApiCredential)
 	user.POST("/api-credential/apply", handler.ApplyApiCredential)
 	user.POST("/api-credential/regenerate", handler.RegenerateMyApiCredential)

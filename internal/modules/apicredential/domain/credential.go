@@ -13,6 +13,7 @@ type ApiCredential struct {
 	ApiKey       string     `gorm:"type:varchar(64);uniqueIndex" json:"api_key"`
 	ApiSecret    string     `gorm:"type:varchar(256)" json:"-"`
 	Status       string     `gorm:"type:varchar(20);not null;default:'pending_review'" json:"status"`
+	ApplyReason  string     `gorm:"type:varchar(500)" json:"apply_reason,omitempty"`
 	RejectReason string     `gorm:"type:varchar(500)" json:"reject_reason,omitempty"`
 	ApprovedAt   *time.Time `json:"approved_at,omitempty"`
 	IsActive     bool       `gorm:"not null;default:false" json:"is_active"`

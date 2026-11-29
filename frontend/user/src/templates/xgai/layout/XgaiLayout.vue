@@ -86,7 +86,7 @@
         </div>
         <div class="xf__col">
           <b>{{ t('xgai.footer.partner') }}</b>
-          <RouterLink to="/me/api">{{ t('xgai.footer.dealer') }}</RouterLink>
+          <RouterLink to="/partner/apply">{{ t('xgai.partnerEntry.apply') }}</RouterLink>
           <RouterLink to="/api-docs">{{ t('xgai.footer.apiDocs') }}</RouterLink>
         </div>
       </div>
@@ -164,7 +164,7 @@ const navItems = computed(() => [
   { key: 'products', to: '/products', label: t('xgai.nav.products'), match: (p: string) => p.startsWith('/products') || p.startsWith('/categories') },
   { key: 'checker', to: { path: '/', hash: '#checker' }, label: t('xgai.nav.checker'), match: () => false },
   { key: 'process', to: { path: '/', hash: '#process' }, label: t('xgai.nav.process'), match: () => false },
-  { key: 'partner', to: '/me/api', label: t('xgai.nav.partner'), match: (p: string) => p.startsWith('/me/api') },
+  { key: 'partner', to: '/partner/apply', label: t('xgai.nav.partner'), match: (p: string) => p === '/partner/apply' },
 ])
 const customNav = computed(() => customNavItems.value)
 

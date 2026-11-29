@@ -36,7 +36,7 @@ func setupApiCredentialServiceTest(t *testing.T) (*apicredentialapp.Service, api
 func TestApiCredentialServiceApplyCreatesPendingRecordWhenMissing(t *testing.T) {
 	svc, repo, _ := setupApiCredentialServiceTest(t)
 
-	cred, err := svc.Apply(1001)
+	cred, err := svc.ApplyWithReason(1001, "operate a store")
 	if err != nil {
 		t.Fatalf("apply failed: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestApiCredentialServiceApplyCreatesPendingRecordWhenMissing(t *testing.T) 
 	if err != nil {
 		t.Fatalf("get by user id failed: %v", err)
 	}
-	if stored == nil {
+	if stored == nil || stored.ApplyReason != "operate a store" {
 		t.Fatal("expected stored credential, got nil")
 	}
 }

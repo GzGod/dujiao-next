@@ -687,6 +687,7 @@ export interface AdminReconciliationItem {
 
 // --- ApiCredential ---
 export interface AdminApiCredential {
+  apply_reason?: string
   id: number
   user_id: number
   name: string

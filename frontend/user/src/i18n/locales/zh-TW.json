@@ -2,41 +2,41 @@
   "resellerFrontend": {
     "redemption": "分站專屬核銷入口",
     "redemptionHint": "網域驗證並啟用後自動開放驗碼、提交和進度查詢權限；停用或解除綁定後自動取消。",
-  "title": "前端與外觀",
-  "description": "使用平台成品店面，或上傳并發布自行開發的靜態前端。",
-  "readyMade": "平台成品店面",
-  "template": "店面模板",
-  "xgai": "雪糕店面（推荐）",
-  "classic": "经典店面",
-  "vault": "Vault 店面",
-  "inherit": "跟随主站模板",
-  "color": "品牌主色",
-  "yourBrand": "你的品牌",
-  "sampleButton": "購买套餐",
-  "themeHint": "Logo、導航、公告和頁腳在下方配置。自定义前端可从公開配置接口读取品牌顏色。",
-  "saveTheme": "保存店面外觀",
-  "custom": "自定义前端 ZIP",
-  "customActive": "自定义前端已啟用",
-  "platformActive": "平台店面已啟用",
-  "limits": "ZIP 根目錄须有 index.html；壓縮包最多 10 MB、解壓總量 25 MB、单文件 5 MB、1000 個靜態文件。",
-  "upload": "上傳新草稿",
-  "draft": "当前草稿",
-  "preview": "预覽草稿",
-  "publish": "發布草稿",
-  "restore": "恢復平台店面",
-  "needDomain": "請先绑定并審核通過分站域名，再预覽或發布。",
-  "previewHint": "预覽一小时内有效，不能登錄、提交表单或调用业务接口；正式發布后使用本站接口。上傳及预覽不影响線上版本。",
-  "manual": "下载前端開發手册",
-  "starter": "下载可运行示例 ZIP",
-  "failed": "操作失败，請重试。",
-  "invalidColor": "請输入 #RRGGBB 格式顏色。",
-  "themeSaved": "店面外觀已保存，刷新分站查看。",
-  "uploaded": "草稿上傳成功，尚未發布。",
-  "publishConfirm": "發布草稿将替换分站首頁和自定义路由，平台订单與付款入口继续保留。確认發布？",
-  "published": "前端已發布。",
-  "restoreConfirm": "確认恢復平台店面？已上傳的草稿将保留。",
-  "restored": "已恢復平台店面。"
-},
+    "title": "前端與外觀",
+    "description": "使用平台成品店面，或上傳并發布自行開發的靜態前端。",
+    "readyMade": "平台成品店面",
+    "template": "店面模板",
+    "xgai": "雪糕店面（推荐）",
+    "classic": "经典店面",
+    "vault": "Vault 店面",
+    "inherit": "跟随主站模板",
+    "color": "品牌主色",
+    "yourBrand": "你的品牌",
+    "sampleButton": "購买套餐",
+    "themeHint": "Logo、導航、公告和頁腳在下方配置。自定义前端可从公開配置接口读取品牌顏色。",
+    "saveTheme": "保存店面外觀",
+    "custom": "自定义前端 ZIP",
+    "customActive": "自定义前端已啟用",
+    "platformActive": "平台店面已啟用",
+    "limits": "ZIP 根目錄须有 index.html；壓縮包最多 10 MB、解壓總量 25 MB、单文件 5 MB、1000 個靜態文件。",
+    "upload": "上傳新草稿",
+    "draft": "当前草稿",
+    "preview": "预覽草稿",
+    "publish": "發布草稿",
+    "restore": "恢復平台店面",
+    "needDomain": "請先绑定并審核通過分站域名，再预覽或發布。",
+    "previewHint": "预覽一小时内有效，不能登錄、提交表单或调用业务接口；正式發布后使用本站接口。上傳及预覽不影响線上版本。",
+    "manual": "下载前端開發手册",
+    "starter": "下载可运行示例 ZIP",
+    "failed": "操作失败，請重试。",
+    "invalidColor": "請输入 #RRGGBB 格式顏色。",
+    "themeSaved": "店面外觀已保存，刷新分站查看。",
+    "uploaded": "草稿上傳成功，尚未發布。",
+    "publishConfirm": "發布草稿将替换分站首頁和自定义路由，平台订单與付款入口继续保留。確认發布？",
+    "published": "前端已發布。",
+    "restoreConfirm": "確认恢復平台店面？已上傳的草稿将保留。",
+    "restored": "已恢復平台店面。"
+  },
   "common": {
     "siteName": "雪糕 AI",
     "loading": "載入中...",
@@ -702,7 +702,7 @@
       "rejectReason": "拒絕原因：{reason}",
       "applying": "提交中...",
       "applySubmit": "提交申請",
-      "applyReasonPlaceholder": "請填寫申請說明（可選）",
+      "applyReasonPlaceholder": "申請理由（必填，最多 500 字）",
       "applySuccess": "申請已提交，請等待審核。",
       "customDomainTitle": "提交自訂域名",
       "customDomainPlaceholder": "例如 shop.example.com",
@@ -1649,15 +1649,15 @@
       "currencyKinds": "幣種數量",
       "statusAll": "全部狀態",
       "statusMap": {
-  "pending_payment": "待支付",
-  "paid": "已支付",
-  "completed": "已完成",
-  "delivered": "已發貨",
-  "partially_refunded": "部分退款",
-  "refunded": "已退款",
-  "canceled": "已取消",
-  "fulfilling": "交付中"
-},
+        "pending_payment": "待支付",
+        "paid": "已支付",
+        "completed": "已完成",
+        "delivered": "已發貨",
+        "partially_refunded": "部分退款",
+        "refunded": "已退款",
+        "canceled": "已取消",
+        "fulfilling": "交付中"
+      },
       "profit": {
         "credited": "已入帳",
         "pending": "待確認",
@@ -1848,188 +1848,6 @@
     "authSubmit": "保存並查詢",
     "authClear": "清除已保存資訊"
   },
-  "apiDocs": {
-    "eyebrow": "代理 API",
-    "title": "代理 API 對接文件",
-    "subtitle": "給你的伺服器使用：查詢代理價、用帳戶餘額下單、查單取碼、接收出貨回調。介面按你的代理等級計價，並從你在本站的帳戶餘額扣款。",
-    "copy": "複製",
-    "getCredential": "前往申請／管理 API 憑證 →",
-    "prepare": {
-      "title": "接入準備",
-      "steps": [
-        "在本站註冊帳號，聯絡站長開通代理等級（初級／中級／高級，等級越高折扣越大；累計消費達到門檻會自動升級）。",
-        "進入「個人中心 → API」申請 API 憑證，審核通過後產生 Secret。Secret 只顯示一次，請立即保存；遺失可以重新產生，舊的 Secret 會立即失效。",
-        "為帳戶儲值餘額。API 下單只能用餘額付款，餘額不足會下單失敗。",
-        "Key 和 Secret 只能放在你自己的伺服器上，不要寫進瀏覽器、App 或任何前端程式碼。",
-        "先呼叫 /ping 確認簽名正確、能看到你的代理等級和餘額，再拉取商品、下單。"
-      ],
-      "dujiaoTip": "如果你也在用 dujiao-next 架站：後台「對接管理 → 連線管理」新增連線，協定選 dujiao-next，Base URL 填本站網域，填入 Key 和 Secret 即可，不需要自己寫程式。"
-    },
-    "auth": {
-      "compatibility": "新接入請使用 XuegaoAI-* 請求標頭；舊 Dujiao-Next-* 標頭繼續相容。三個驗證標頭須使用完整同一組，同時傳送兩組時值必須一致。簽章演算法不變。",
-      "title": "簽名規則",
-      "intro": "每個請求都要帶下面三個請求標頭，簽名演算法為 HMAC-SHA256，結果為小寫十六進位。",
-      "headers": {
-        "key": "你的 API Key",
-        "timestamp": "目前的 Unix 時間戳（秒），與伺服器時間相差不能超過 60 秒",
-        "signature": "按下方規則計算的簽名"
-      },
-      "stringToSign": "待簽名字串由四個部分以換行符號連接：",
-      "rules": [
-        "METHOD 為大寫請求方法（GET／POST）。",
-        "PATH 為精確路徑，以 /api/v1/upstream 開頭，不含網域，也不含 ? 後面的查詢參數。",
-        "MD5(BODY) 為請求本文原始位元組的 MD5 小寫十六進位；GET 請求或無本文時，對空字串計算 MD5（d41d8cd98f00b204e9800998ecf8427e）。",
-        "POST 時簽名用的本文必須與實際送出的位元組完全一致，建議只序列化一次。"
-      ]
-    },
-    "endpoints": {
-      "title": "介面列表",
-      "intro": "所有介面都回傳 JSON，成功時 ok 為 true。金額均為字串，保留兩位小數。",
-      "params": "參數",
-      "request": "請求範例",
-      "response": "回應範例",
-      "ping": {
-        "desc": "檢查簽名，回傳你的帳戶餘額、幣別和目前的代理等級。"
-      },
-      "categories": {
-        "desc": "取得商品分類列表。"
-      },
-      "products": {
-        "desc": "分頁取得商品與你的代理價。",
-        "fields": {
-          "page": "頁碼，從 1 開始，預設 1",
-          "page_size": "每頁數量，最多 50，預設 50",
-          "updated_after": "選填，RFC3339 時間，只回傳該時間之後更新過的商品，用於增量同步",
-          "include_inactive": "選填，傳 true 時一併回傳已下架商品，方便你同步下架狀態"
-        },
-        "notes": {
-          "price": "price_amount 是你實際要付的價格（已按代理等級打折）；original_price 是零售價。下單以 SKU 的 price_amount 為準。",
-          "stock": "stock_status 取值：unlimited（不限量）、in_stock、low_stock、out_of_stock；stock_quantity 為 -1 表示不限量。"
-        }
-      },
-      "product": {
-        "desc": "取得單一商品詳情，欄位同商品列表。",
-        "notes": {
-          "inactive": "商品下架時仍回傳 200，is_active 為 false；商品被刪除時回傳 404 product_not_found。"
-        }
-      },
-      "createOrder": {
-        "desc": "購買一個 SKU，自動從帳戶餘額扣款。",
-        "fields": {
-          "sku_id": "必填，商品列表中的 SKU ID",
-          "quantity": "必填，購買數量，至少為 1",
-          "downstream_order_no": "強烈建議填寫，你自己的訂單編號，用於防止重複下單",
-          "callback_url": "選填，出貨後推送通知的網址，必須是公開的 http(s) 網址",
-          "trace_id": "選填，你的追蹤 ID，會原樣保存",
-          "manual_form_data": "選填，商品需要填寫資料時傳入（例如帳號資訊），依商品的 manual_form_schema 填寫"
-        },
-        "notes": {
-          "balance": "價格按你的代理等級計算，直接從餘額扣款，不支援其他付款方式。",
-          "idempotent": "同一個 downstream_order_no 重複送出會回傳同一筆訂單，不會重複扣款；只有該訂單已取消時才會重新下單。網路逾時請用同一個單號重試，不要換號重下。",
-          "paymentFailed": "餘額不足時回傳 HTTP 200、ok 為 false、error_code 為 payment_failed，訂單會自動取消，不會扣款。",
-          "async": "下單成功後 status 通常為 paid，卡密／核銷碼會在幾秒到幾分鐘後交付，請透過回調或查單取得。"
-        }
-      },
-      "getOrder": {
-        "desc": "查詢訂單狀態和交付內容。路徑中的 order_id 是下單時回傳的 order_id（數字）。",
-        "notes": {
-          "fulfillment": "只有訂單已交付時才會回傳 fulfillment，交付內容在 fulfillment.payload 中。",
-          "poll": "如果沒有設定回調，建議下單後每 30 秒查詢一次，直到狀態變為 delivered 或 completed。"
-        }
-      },
-      "cancelOrder": {
-        "desc": "取消訂單。",
-        "notes": {
-          "onlyUnpaid": "只有待付款（pending_payment）的訂單可以取消；已付款的訂單回傳 409 cancel_not_allowed，需要退款請聯絡站長。"
-        }
-      },
-      "capabilities": {
-        "desc": "查詢目前支援的能力及核銷入口。"
-      },
-      "account": {
-        "desc": "查詢目前代理錢包餘額及幣別；讀取失敗回傳錯誤，不視為零餘額。"
-      },
-      "transactions": {
-        "desc": "查詢目前代理的錢包流水，分頁大小上限 100。"
-      },
-      "orders": {
-        "desc": "分頁查詢目前憑證建立的採購訂單。"
-      },
-      "external": {
-        "desc": "依目前憑證的 downstream_order_no 查詢原單；結果不明時優先使用此介面，不可換號重買。"
-      },
-      "redemption": {
-        "desc": "讀取原單目前核銷狀態及 code_revision，換碼前必須重新讀取。"
-      },
-      "replace": {
-        "desc": "嚴格未使用時同單換碼，不再次扣採購款。固定 request_id 和 expected_code_revision；結果不明時僅沿用原參數重試或查詢原單。成功後舊碼失效，請更新交付內容。"
-      },
-      "refundRequest": {
-        "desc": "提交退款申請，等待人工審核，不立即退款。通過後原碼作廢，依代理實際支付的剩餘可退金額退回餘額。"
-      }
-    },
-    "status": {
-      "title": "訂單狀態",
-      "items": {
-        "pending_payment": "待付款（API 下單會立即用餘額付款，一般看不到此狀態）",
-        "paid": "已付款，等待出貨",
-        "fulfilling": "出貨中",
-        "delivered": "已出貨，可在 fulfillment.payload 取貨",
-        "completed": "已完成",
-        "canceled": "已取消，未扣款",
-        "partially_refunded": "部分退款",
-        "refunded": "已退款"
-      }
-    },
-    "callback": {
-      "title": "出貨回調",
-      "intro": "下單時填了 callback_url，訂單狀態變化（主要是出貨）後本站會向該網址送出 POST 請求：",
-      "rules": [
-        "event 為 order.fulfilled（已出貨）或 order.status_changed（其他狀態變化）。",
-        "請求標頭帶有和你呼叫介面時相同的三個簽名標頭，使用你的 API Secret 簽名。驗簽時 PATH 固定為 /api/v1/upstream/callback（與你回調網址的實際路徑無關），MD5 對原始本文計算。",
-        "請檢查時間戳在 60 秒內，並以 order_id + status 去重，同一事件可能重複推送。",
-        "收到後回傳 HTTP 200 且本文為 {'{'}\"ok\": true{'}'} 才算成功，否則視為失敗。",
-        "失敗後會在 30 秒、1 分鐘、2 分鐘、5 分鐘後重試，最多共 5 次；全部失敗後不再推送，請以查單介面作為備援。",
-        "回調網址不能是 localhost 或內網 IP。"
-      ]
-    },
-    "errors": {
-      "title": "錯誤碼",
-      "intro": "出錯時回傳 ok 為 false，以及 error_code 和 error_message。請先看 HTTP 狀態碼，再看 error_code。",
-      "handling": "說明／建議處理",
-      "items": {
-        "missing_auth_headers": "缺少簽名請求標頭",
-        "invalid_timestamp": "時間戳格式錯誤",
-        "timestamp_expired": "時間戳與伺服器相差超過 60 秒，請校準伺服器時間",
-        "invalid_signature": "簽名錯誤，檢查 Secret、PATH（不含 query）、本文原始位元組",
-        "invalid_api_key": "Key 不存在、未審核通過或已被停用",
-        "user_disabled": "帳號已被停用，請聯絡站長",
-        "bad_request": "參數錯誤，檢查 JSON 和欄位",
-        "invalid_callback_url": "回調網址不合法（不能是內網或 localhost）",
-        "sku_unavailable": "SKU 不存在或已停用，請重新拉取商品",
-        "product_unavailable": "商品已下架",
-        "insufficient_balance": "餘額不足，儲值後重試",
-        "payment_failed": "餘額付款失敗（多為餘額不足），訂單已自動取消、未扣款，儲值後可用同一單號重試",
-        "insufficient_stock": "庫存不足",
-        "order_not_found": "訂單不存在或不屬於你",
-        "product_not_found": "商品已被刪除",
-        "cancel_not_allowed": "訂單已付款，不能取消",
-        "rate_limited": "請求過於頻繁（每個 Key 每分鐘最多 60 次），請稍後再試",
-        "internal_error": "伺服器錯誤，請稍後重試；下單介面請用同一單號重試，不會重複扣款"
-      }
-    },
-    "sample": {
-      "title": "伺服器端範例程式碼",
-      "intro": "Node.js 範例，複製後把 Key 和 Secret 放到伺服器的環境變數中即可使用。"
-    },
-    "customer": {
-      "title": "8. 客戶核銷與權限邊界",
-      "intro": "客戶可透過雪糕 AI 自助核銷頁辦理，也可在代理自有頁面完成驗碼、資料提交及進度查詢。",
-      "integration": "接入自有頁面前，請提供完整 HTTPS Origin 登記。只允許已登記網域；使用 JSON POST、credentials: omit，不傳送採購 Key、簽章或 Cookie。以下範例複製到已登記頁面後使用。",
-      "boundaries": "僅當 can_submit=true、狀態為 inactive 或 unused、destroyed 不為 true 且 version 為正整數時顯示提交表單。首次提交攜帶當次驗碼回傳的 version、完整 Session 字串、對應信箱及 consent=true；須由客戶核對帳號並明確同意。submitted=true 僅代表資料已受理。逾時或結果不明時查詢原碼進度，不自動重複提交。資料僅用於本次辦理，代理應向客戶說明資料處理用途及服務方處理範圍，不記錄 Session。",
-      "aftersales": "未使用碼可透過採購 API 申請同單換碼，使用固定 request_id 和目前 code_revision。退款須提交申請並由雪糕 AI 審核；通過後作廢原碼，將代理實際支付的剩餘可退金額退回錢包。不要將取消未付款訂單當成退款。"
-    }
-  },
   "xg": {
     "hero": {
       "title": "開通到你自己的帳號，穩定不換號",
@@ -2076,7 +1894,7 @@
       "s3": "付款成功後系統自動發放核銷碼，在訂單詳情中隨時查看。"
     },
     "partner": {
-      "title": "代理合作",
+      "title": "申請代理",
       "lede": "成為代理後全站商品打折，還能用 API 把商品接入你自己的店。",
       "docs": "查看 API 文件",
       "percentOff": "折",
@@ -2160,6 +1978,22 @@
     }
   },
   "xgai": {
+    "partnerEntry": {
+      "docsRestricted": "介面文件僅對已核准且已啟用 API 的帳號開放。",
+      "apply": "申請代理",
+      "invite": "免費開分站，享代理供貨價",
+      "pitch": "用自己的網域開店，依商品享代理供貨優惠。你選商品、訂售價，平台提供商店範本、收款和訂單系統。",
+      "explore": "查看代理優惠與申請方式",
+      "dismiss": "繼續逛店",
+      "choose": "選擇適合你的代理方式",
+      "store": "我要開分站",
+      "storeIntro": "申請時填入自己的網域。審核通過後，使用現有商店範本上架商品、設定售價，讓顧客直接在你的分站下單。",
+      "storeApply": "免費申請分站",
+      "api": "我要接入 API",
+      "apiIntro": "適合已有網站或銷售系統的代理。審核通過後，在伺服器端使用 API 憑證查價、採購核銷碼，再透過自己的系統交付給顧客。",
+      "apiApply": "申請 API 串接",
+      "docs": "查看介面文件"
+    },
     "shop": {
       "title": "選擇商品，直接下單",
       "description": "GPT 儲值到自己的帳號，Claude 成品帳號人工交付。免註冊，留下信箱和查單密碼即可購買。",
@@ -2180,7 +2014,7 @@
       "products": "訂閱商城",
       "checker": "帳號檢測",
       "process": "儲值流程",
-      "partner": "代理合作",
+      "partner": "申請代理",
       "orders": "查詢訂單",
       "buy": "立即購買"
     },
@@ -2294,7 +2128,7 @@
       "checker": "帳號檢測",
       "help": "幫助與支援",
       "process": "儲值流程",
-      "partner": "代理合作",
+      "partner": "申請代理",
       "dealer": "代理中心",
       "apiDocs": "API 文件"
     },
@@ -2426,26 +2260,26 @@
     "marginHint": "客戶售價減進貨價，未扣付款手續費及退款。"
   },
   "supportPet": {
-  "title": "客服寵物",
-  "hint": "替分站設定自己的懸浮客服寵物，點擊後聯絡你設定的 Telegram 客服。",
-  "browse": "去 Petdex 挑選寵物",
-  "guide": "查看上傳教學",
-  "downloadGuide": "下載教學",
-  "display": "顯示方式",
-  "default": "使用預設 Jiyi",
-  "sheet": "Petdex 標準精靈圖（8 欄 × 9 列）",
-  "image": "一般圖片 / GIF",
-  "hidden": "隱藏客服寵物",
-  "sheetHint": "在 Petdex 下載 ZIP 並解壓縮，上傳 spritesheet.webp 或 spritesheet.png，勿上傳 ZIP 或 pet.json。",
-  "imageHint": "上傳 PNG、WebP、JPG 或 GIF，GIF 會保留自身動畫。",
-  "name": "寵物名稱（選填）",
-  "source": "Petdex 寵物詳情頁（選填）",
-  "upload": "上傳 / 替換寵物圖片",
-  "uploading": "正在上傳…",
-  "needImage": "請上傳圖片，再儲存設定。",
-  "saveHint": "上傳後請點擊頁面底部「儲存配置」才會生效。請先設定自己的 Telegram 客服；不會跳轉主站客服。",
-  "invalidFile": "請選擇有效的 PNG、WebP、JPG 或 GIF，最大 10 MB，實際以站點限制為準。",
-  "invalidSheet": "此圖片不符合支援的 8 欄 × 9 列精靈圖。請上傳 ZIP 中的 spritesheet 圖片，或改選一般圖片。",
-  "failed": "寵物圖片上傳失敗，請重試。"
-}
+    "title": "客服寵物",
+    "hint": "替分站設定自己的懸浮客服寵物，點擊後聯絡你設定的 Telegram 客服。",
+    "browse": "去 Petdex 挑選寵物",
+    "guide": "查看上傳教學",
+    "downloadGuide": "下載教學",
+    "display": "顯示方式",
+    "default": "使用預設 Jiyi",
+    "sheet": "Petdex 標準精靈圖（8 欄 × 9 列）",
+    "image": "一般圖片 / GIF",
+    "hidden": "隱藏客服寵物",
+    "sheetHint": "在 Petdex 下載 ZIP 並解壓縮，上傳 spritesheet.webp 或 spritesheet.png，勿上傳 ZIP 或 pet.json。",
+    "imageHint": "上傳 PNG、WebP、JPG 或 GIF，GIF 會保留自身動畫。",
+    "name": "寵物名稱（選填）",
+    "source": "Petdex 寵物詳情頁（選填）",
+    "upload": "上傳 / 替換寵物圖片",
+    "uploading": "正在上傳…",
+    "needImage": "請上傳圖片，再儲存設定。",
+    "saveHint": "上傳後請點擊頁面底部「儲存配置」才會生效。請先設定自己的 Telegram 客服；不會跳轉主站客服。",
+    "invalidFile": "請選擇有效的 PNG、WebP、JPG 或 GIF，最大 10 MB，實際以站點限制為準。",
+    "invalidSheet": "此圖片不符合支援的 8 欄 × 9 列精靈圖。請上傳 ZIP 中的 spritesheet 圖片，或改選一般圖片。",
+    "failed": "寵物圖片上傳失敗，請重試。"
+  }
 }

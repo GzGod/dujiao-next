@@ -250,6 +250,7 @@ const messages = {
       },
       detail: {
         title: '凭证详情',
+        applyReason: '申请理由',
         rejectReason: '拒绝原因',
       },
       empty: '暂无 API 凭证',
@@ -4992,6 +4993,7 @@ const messages = {
       },
       detail: {
         title: '憑證詳情',
+        applyReason: '申請理由',
         rejectReason: '拒絕原因',
       },
       empty: '暫無 API 憑證',
@@ -9734,6 +9736,7 @@ const messages = {
       },
       detail: {
         title: 'Credential Detail',
+        applyReason: 'Application reason',
         rejectReason: 'Reject Reason',
       },
       empty: 'No API credentials',
