@@ -291,3 +291,25 @@ func updateArchivedDelivery(tx *gorm.DB, orderID uint, updates map[string]interf
 	}
 	return tx.Model(&delivery).Updates(updates)
 }
+
+func (s *Store) RecordReleaseBatch(order *procurementdomain.Order, state *procurementcontract.RedemptionState) error {
+	if state == nil || !state.CodeValid || state.ReleaseStatus != "released" || state.ReleaseMode == "refund_only" || state.ReleaseGeneration < 1 || state.RedemptionVersion < 1 || state.Financial != "paid" {
+		return nil
+	}
+	var upstreamSKUID uint
+	var existingAlias procurementdomain.RedemptionAlias
+	if err := s.db.Select("upstream_sku_id").Where("connection_id = ? AND upstream_order_no = ?", order.ConnectionID, order.UpstreamOrderNo).Order("id ASC").First(&existingAlias).Error; err == nil {
+		upstreamSKUID = existingAlias.UpstreamSKUID
+	}
+	batch := procurementdomain.ReleaseBatch{
+		ConnectionID:      order.ConnectionID,
+		UpstreamOrderNo:   order.UpstreamOrderNo,
+		Generation:        state.ReleaseGeneration,
+		ProcurementID:     order.ID,
+		UpstreamSKUID:     upstreamSKUID,
+		ReleaseReason:     state.ReleaseReason,
+		RedemptionVersion: state.RedemptionVersion,
+		Status:            "available",
+	}
+	return s.db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "connection_id"}, {Name: "upstream_order_no"}, {Name: "generation"}}, DoNothing: true}).Create(&batch).Error
+}

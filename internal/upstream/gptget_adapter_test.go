@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
 	siteconnectiondomain "github.com/dujiao-next/internal/modules/siteconnection/domain"
 )
 
@@ -274,5 +275,40 @@ func TestRedemptionAfterSaleSignsExactRevisionAndStableIdentity(t *testing.T) {
 	}
 	if calls != 2 {
 		t.Fatal("adapter retried mutation")
+	}
+}
+
+func TestGptgetCheckCodeStatusAndRetryRedemption(t *testing.T) {
+	a := gptgetTestAdapter(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case gptgetBasePath + "/codes/status":
+			io.WriteString(w, `{"ok":true,"data":{"code_valid":true,"release_status":"released","release_reason":"needs_info","release_generation":1,"redemption_version":5}}`)
+		case gptgetBasePath + "/orders/AP-TWO/retry":
+			io.WriteString(w, `{"ok":true,"data":{"retry_submitted":true,"redemption_receipt":"rcpt-b","receipt_max_age":3600,"release_status":"occupied","redemption_version":6}}`)
+		case gptgetBasePath + "/orders/AP-CONFLICT/retry":
+			w.WriteHeader(http.StatusConflict)
+			io.WriteString(w, `{"ok":false,"error_code":"revision_conflict","error_message":"version changed"}`)
+		default:
+			t.Fatalf("unexpected route: %s", r.URL.Path)
+		}
+	})
+	st, err := a.CheckCodeStatus(context.Background(), "RAW-CODE-A")
+	if err != nil || !st.CodeValid || st.ReleaseStatus != "released" || st.ReleaseReason != "needs_info" || st.ReleaseGeneration != 1 || st.RedemptionVersion != 5 {
+		t.Fatalf("CheckCodeStatus: %+v %v", st, err)
+	}
+	res, err := a.RetryRedemption(context.Background(), "AP-TWO", procurementcontract.RedemptionRetryRequest{
+		RequestID: "retry-1", ReleaseGeneration: 1, RedemptionVersion: 5,
+		Session: `{"accessToken":"tok"}`, Email: "b@example.test", Consent: true,
+	})
+	if err != nil || !res.RetrySubmitted || res.RedemptionReceipt != "rcpt-b" || res.ReceiptMaxAge != 3600 {
+		t.Fatalf("RetryRedemption: %+v %v", res, err)
+	}
+	_, err = a.RetryRedemption(context.Background(), "AP-CONFLICT", procurementcontract.RedemptionRetryRequest{
+		RequestID: "retry-2", ReleaseGeneration: 1, RedemptionVersion: 5,
+		Session: `{"accessToken":"tok"}`, Email: "b@example.test", Consent: true,
+	})
+	status, code, _, ok := UpstreamErrorCode(err)
+	if !ok || status != http.StatusConflict || code != "revision_conflict" {
+		t.Fatalf("expected 409 revision_conflict, got status=%d code=%s ok=%v err=%v", status, code, ok, err)
 	}
 }

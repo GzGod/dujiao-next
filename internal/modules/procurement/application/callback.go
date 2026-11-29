@@ -65,7 +65,8 @@ func (s *Service) HandleUpstreamCallback(procurementOrderID uint, upstreamStatus
 		}
 		// 先创建交付记录（幂等），再推进采购单状态；写入失败时采购单保持非终态以便上游重试
 		if fulfillment != nil && s.orderLifecycle != nil {
-			if err := s.createUpstreamFulfillment(procOrder.LocalOrderID, fulfillment, now); err != nil {
+			customerFulfillment := s.wrapInitialAliasFulfillment(procOrder, local, fulfillment)
+			if err := s.createUpstreamFulfillment(procOrder.LocalOrderID, customerFulfillment, now); err != nil {
 				logger.Warnw("procurement_create_fulfillment_failed",
 					"procurement_order_id", procOrder.ID,
 					"local_order_id", procOrder.LocalOrderID,

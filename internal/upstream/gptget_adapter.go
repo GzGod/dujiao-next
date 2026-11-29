@@ -100,6 +100,13 @@ type gptgetOrderReq struct {
 }
 
 type gptgetOrderData struct {
+	CodeValid         bool   `json:"code_valid"`
+	ReleaseGeneration int    `json:"release_generation,omitempty"`
+	ReleaseReason     string `json:"release_reason,omitempty"`
+	ReleaseMode       string `json:"release_mode,omitempty"`
+	RedemptionVersion int    `json:"redemption_version,omitempty"`
+	CanRetry          bool   `json:"can_retry,omitempty"`
+
 	ReleaseStatus   string                               `json:"release_status"`
 	Pause           *procurementcontract.RedemptionPause `json:"pause"`
 	OrderNo         string                               `json:"order_no"`
@@ -542,7 +549,7 @@ func (a *GptgetAdapter) ReplaceRedemption(ctx context.Context, orderNo, requestI
 	return redemptionState(response.Data), nil
 }
 func redemptionState(d gptgetOrderData) *procurementcontract.RedemptionState {
-	return &procurementcontract.RedemptionState{Code: d.Code, Revision: d.CodeRevision, ReleaseStatus: d.ReleaseStatus, Pause: d.Pause, CanReplace: d.CanReplace, CanRefund: d.CanRefund, Progress: d.ProgressStatus, Financial: d.FinancialStatus}
+	return &procurementcontract.RedemptionState{CodeValid: d.CodeValid, ReleaseGeneration: d.ReleaseGeneration, ReleaseReason: d.ReleaseReason, ReleaseMode: d.ReleaseMode, RedemptionVersion: d.RedemptionVersion, CanRetry: d.CanRetry, Code: d.Code, Revision: d.CodeRevision, ReleaseStatus: d.ReleaseStatus, Pause: d.Pause, CanReplace: d.CanReplace, CanRefund: d.CanRefund, Progress: d.ProgressStatus, Financial: d.FinancialStatus}
 }
 
 func (a *GptgetAdapter) RefundRedemption(ctx context.Context, orderNo, requestID string, revision int) (*procurementcontract.RedemptionState, error) {
@@ -573,4 +580,53 @@ func (a *GptgetAdapter) HasRedemptionOperation(ctx context.Context, operation st
 
 func (a *GptgetAdapter) PauseRedemption(ctx context.Context, orderNo, requestID string) error {
 	return a.doRequest(ctx, http.MethodPost, "/orders/"+url.PathEscape(orderNo)+"/pause", map[string]string{"request_id": requestID}, nil)
+}
+
+// CheckCodeStatus queries inventory status by raw platform code via POST /codes/status.
+func (a *GptgetAdapter) CheckCodeStatus(ctx context.Context, code string) (*procurementcontract.RedemptionState, error) {
+	if strings.TrimSpace(code) == "" {
+		return nil, fmt.Errorf("gptget: empty code")
+	}
+	var response gptgetOrderResp
+	if err := a.doRequest(ctx, http.MethodPost, "/codes/status", map[string]string{"code": code}, &response); err != nil {
+		return nil, err
+	}
+	return redemptionState(response.Data), nil
+}
+
+type gptgetRetryResp struct {
+	OK   bool   `json:"ok"`
+	Msg  string `json:"msg"`
+	Data struct {
+		gptgetOrderData
+		RetrySubmitted    bool   `json:"retry_submitted"`
+		RedemptionReceipt string `json:"redemption_receipt"`
+		ReceiptMaxAge     int    `json:"receipt_max_age"`
+	} `json:"data"`
+}
+
+// RetryRedemption claims a released batch for a new customer account via POST /orders/:order_no/retry.
+func (a *GptgetAdapter) RetryRedemption(ctx context.Context, orderNo string, req procurementcontract.RedemptionRetryRequest) (*procurementcontract.RedemptionRetryResult, error) {
+	if strings.TrimSpace(orderNo) == "" {
+		return nil, fmt.Errorf("gptget: empty order_no")
+	}
+	var response gptgetRetryResp
+	if err := a.doRequest(ctx, http.MethodPost, "/orders/"+url.PathEscape(orderNo)+"/retry", req, &response); err != nil {
+		return nil, err
+	}
+	return &procurementcontract.RedemptionRetryResult{
+		RetrySubmitted:    response.Data.RetrySubmitted,
+		RedemptionReceipt: response.Data.RedemptionReceipt,
+		ReceiptMaxAge:     response.Data.ReceiptMaxAge,
+		State:             redemptionState(response.Data.gptgetOrderData),
+	}, nil
+}
+
+// UpstreamErrorCode extracts the HTTP status and error code if err is an upstream HTTP error.
+func UpstreamErrorCode(err error) (status int, code string, message string, ok bool) {
+	var ue *upstreamHTTPError
+	if errors.As(err, &ue) {
+		return ue.Status, ue.Code, ue.Message, true
+	}
+	return 0, "", "", false
 }

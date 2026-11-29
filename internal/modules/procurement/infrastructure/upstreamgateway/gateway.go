@@ -116,3 +116,45 @@ func (s *session) CancelOrderByNo(ctx context.Context, orderID uint, orderNo, re
 	}
 	return s.CancelOrder(ctx, orderID)
 }
+
+func (s *session) Protocol() string {
+	if s.connection == nil {
+		return ""
+	}
+	return s.connection.Protocol
+}
+
+type pilotAdapter interface {
+	InspectRedemption(context.Context, string) (*procurementcontract.RedemptionState, error)
+	HasRedemptionOperation(context.Context, string) (bool, error)
+	CheckCodeStatus(context.Context, string) (*procurementcontract.RedemptionState, error)
+	RetryRedemption(context.Context, string, procurementcontract.RedemptionRetryRequest) (*procurementcontract.RedemptionRetryResult, error)
+}
+
+func (s *session) InspectRedemption(ctx context.Context, orderNo string) (*procurementcontract.RedemptionState, error) {
+	if p, ok := s.adapter.(pilotAdapter); ok {
+		return p.InspectRedemption(ctx, orderNo)
+	}
+	return nil, errors.New("redemption inspect unsupported")
+}
+
+func (s *session) HasRedemptionOperation(ctx context.Context, operation string) (bool, error) {
+	if p, ok := s.adapter.(pilotAdapter); ok {
+		return p.HasRedemptionOperation(ctx, operation)
+	}
+	return false, nil
+}
+
+func (s *session) CheckCodeStatus(ctx context.Context, code string) (*procurementcontract.RedemptionState, error) {
+	if p, ok := s.adapter.(pilotAdapter); ok {
+		return p.CheckCodeStatus(ctx, code)
+	}
+	return nil, errors.New("code status unsupported")
+}
+
+func (s *session) RetryRedemption(ctx context.Context, orderNo string, req procurementcontract.RedemptionRetryRequest) (*procurementcontract.RedemptionRetryResult, error) {
+	if p, ok := s.adapter.(pilotAdapter); ok {
+		return p.RetryRedemption(ctx, orderNo, req)
+	}
+	return nil, errors.New("redemption retry unsupported")
+}

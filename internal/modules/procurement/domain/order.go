@@ -98,3 +98,42 @@ type LocalOrderItem struct {
 	FulfillmentType          string       `json:"fulfillment_type"`
 	ManualFormSubmissionJSON jsonmap.JSON `json:"manual_form_submission"`
 }
+
+// ReleaseBatch records an upstream release observation. A recorded batch alone
+// does not authorize issuing another code or assigning another customer.
+type ReleaseBatch struct {
+	ID                uint   `gorm:"primaryKey"`
+	ConnectionID      uint   `gorm:"not null;uniqueIndex:idx_supplier_release_batch"`
+	UpstreamOrderNo   string `gorm:"size:64;not null;uniqueIndex:idx_supplier_release_batch"`
+	Generation        int    `gorm:"not null;uniqueIndex:idx_supplier_release_batch"`
+	ProcurementID     uint   `gorm:"not null;index"`
+	UpstreamSKUID     uint   `gorm:"not null;default:0;index"`
+	ReleaseReason     string `gorm:"size:64"`
+	RedemptionVersion int    `gorm:"not null"`
+	Status            string `gorm:"size:24;not null;default:'available';index"` // available, claimed, refunded
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (ReleaseBatch) TableName() string { return "procurement_release_batches" }
+
+// RedemptionAlias maps a customer-facing alias code (A1, A2, ...) to an upstream
+// procurement order and release generation. RawCode is never exposed to browsers.
+type RedemptionAlias struct {
+	ID                uint       `gorm:"primaryKey" json:"id"`
+	AliasCode         string     `gorm:"size:80;not null;uniqueIndex" json:"alias_code"`
+	ConnectionID      uint       `gorm:"not null;uniqueIndex:idx_alias_supplier_gen" json:"connection_id"`
+	UpstreamOrderNo   string     `gorm:"size:64;not null;uniqueIndex:idx_alias_supplier_gen" json:"upstream_order_no"`
+	ReleaseGeneration int        `gorm:"not null;uniqueIndex:idx_alias_supplier_gen" json:"release_generation"`
+	ProcurementID     uint       `gorm:"not null;index" json:"procurement_id"`
+	UpstreamSKUID     uint       `gorm:"not null;default:0;index" json:"upstream_sku_id"`
+	LocalOrderID      uint       `gorm:"not null;index" json:"local_order_id"`
+	RawCode           string     `gorm:"size:128;not null" json:"-"`
+	Status            string     `gorm:"size:24;not null;default:'active';index" json:"status"` // active, revoked, consumed, refunded
+	ReleaseReason     string     `gorm:"size:64" json:"release_reason,omitempty"`
+	RevokedAt         *time.Time `json:"revoked_at,omitempty"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+}
+
+func (RedemptionAlias) TableName() string { return "procurement_redemption_aliases" }

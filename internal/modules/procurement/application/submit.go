@@ -106,6 +106,15 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
+	// 优先尝试复用已归库（released）的原码批次，原子停用 A1 并签发 A2，零重复采购扣款
+	if item.Quantity == 1 {
+		if reused, reuseErr := s.tryReuseReleasedBatch(ctx, procOrder, localOrder, connection, upstreamSKUID); reuseErr != nil {
+			return reuseErr
+		} else if reused {
+			return nil
+		}
+	}
+
 	resp, err := connection.CreateOrder(ctx, req)
 	if err != nil {
 		return s.handleSubmitFailure(procOrder, connection, fmt.Sprintf("upstream request error: %v", err), true)

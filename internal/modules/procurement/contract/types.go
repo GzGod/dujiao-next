@@ -97,6 +97,13 @@ type RedemptionPause struct {
 }
 
 type RedemptionState struct {
+	CodeValid         bool   `json:"code_valid"`
+	ReleaseGeneration int    `json:"release_generation,omitempty"`
+	ReleaseReason     string `json:"release_reason,omitempty"`
+	ReleaseMode       string `json:"release_mode,omitempty"`
+	RedemptionVersion int    `json:"redemption_version,omitempty"`
+	CanRetry          bool   `json:"can_retry,omitempty"`
+
 	ReleaseStatus string           `json:"release_status,omitempty"`
 	Pause         *RedemptionPause `json:"pause,omitempty"`
 	Code          string           `json:"-"`
@@ -105,4 +112,23 @@ type RedemptionState struct {
 	CanRefund     bool             `json:"can_refund"`
 	Progress      string           `json:"progress_status"`
 	Financial     string           `json:"financial_status"`
+}
+
+// RedemptionRetryRequest represents a signed POST /orders/:order_no/retry payload
+// to claim a released batch for a new customer account.
+type RedemptionRetryRequest struct {
+	RequestID         string `json:"request_id"`
+	ReleaseGeneration int    `json:"release_generation"`
+	RedemptionVersion int    `json:"redemption_version"`
+	Session           string `json:"session"`
+	Email             string `json:"email"`
+	Consent           bool   `json:"consent"`
+}
+
+// RedemptionRetryResult represents the response from POST /orders/:order_no/retry.
+type RedemptionRetryResult struct {
+	RetrySubmitted    bool             `json:"retry_submitted"`
+	RedemptionReceipt string           `json:"redemption_receipt,omitempty"`
+	ReceiptMaxAge     int              `json:"receipt_max_age,omitempty"`
+	State             *RedemptionState `json:"state,omitempty"`
 }

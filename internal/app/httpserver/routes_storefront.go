@@ -10,6 +10,7 @@ import (
 	"github.com/dujiao-next/internal/app/httpserver/middleware"
 	affiliatebootstrap "github.com/dujiao-next/internal/bootstrap/affiliate"
 	fulfillmentwiring "github.com/dujiao-next/internal/bootstrap/fulfillment"
+	upstreamwiring "github.com/dujiao-next/internal/bootstrap/upstreamapi"
 	"github.com/dujiao-next/internal/config"
 	affiliatetransport "github.com/dujiao-next/internal/modules/affiliate/transport/http"
 	apicredentialtransport "github.com/dujiao-next/internal/modules/apicredential/transport/http"
@@ -97,7 +98,8 @@ func registerStorefrontRoutes(
 				ctx.Status(http.StatusServiceUnavailable)
 				return
 			}
-			userResellerHandler.Redeem(ctx, func(checkCtx context.Context, digest [sha256.Size]byte, email string) (bool, error) {
+			op := ctx.Param("operation")
+			riskCheck := func(checkCtx context.Context, digest [sha256.Size]byte, email string) (bool, error) {
 				blocked, err := lookup.RedemptionRiskBlocked(checkCtx, digest)
 				if blocked && err == nil {
 					if recorder, ok := c.OrderStore.(redemptionEvidenceRecorder); ok {
@@ -105,8 +107,12 @@ func registerStorefrontRoutes(
 						if len(agent) > 512 {
 							agent = agent[:512]
 						}
+						outcome := "blocked"
+						if op == "verify" {
+							outcome = "observed"
+						}
 						recordErr := recorder.RecordRedemptionEvidence(checkCtx, orderriskdomain.RedemptionEvidence{
-							CodeHash: hex.EncodeToString(digest[:]), Operation: "submit", Outcome: "blocked",
+							CodeHash: hex.EncodeToString(digest[:]), Operation: op, Outcome: outcome,
 							ClientIP: ctx.ClientIP(), UserAgent: string(agent), TargetEmail: email,
 						})
 						if recordErr != nil {
@@ -115,7 +121,11 @@ func registerStorefrontRoutes(
 					}
 				}
 				return blocked, err
-			})
+			}
+			if upstreamwiring.TryHandleAliasRedemption(ctx, c, riskCheck) {
+				return
+			}
+			userResellerHandler.Redeem(ctx, riskCheck)
 		})
 		riskAuth := redemptionSyncAuthorization()
 		requireRiskService := func(ctx *gin.Context) {
