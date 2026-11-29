@@ -8,6 +8,7 @@ import (
 	"errors"
 	"mime/multipart"
 	"time"
+	"unicode/utf8"
 
 	resellerdomain "github.com/dujiao-next/internal/modules/reseller/domain"
 
@@ -23,7 +24,6 @@ import (
 	"net/http"
 	"net/mail"
 	"strings"
-	"unicode/utf8"
 )
 
 type ManagementService interface {
@@ -57,6 +57,7 @@ func NewUserHandler(management ManagementService, siteConfig SiteConfigService, 
 }
 
 type applyRequest struct {
+	Domain string `json:"domain" binding:"required,max=253"`
 	Reason string `json:"reason"`
 }
 
@@ -120,7 +121,7 @@ func (h *UserHandler) ApplyProfile(c *gin.Context) {
 		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
 		return
 	}
-	profile, err := h.management.ApplyUserReseller(uid, resellermodule.ResellerApplyInput{Reason: req.Reason})
+	profile, err := h.management.ApplyUserReseller(uid, resellermodule.ResellerApplyInput{Reason: req.Reason, Domain: req.Domain})
 	if err != nil {
 		respondUserManagementError(c, err, "error.save_failed")
 		return

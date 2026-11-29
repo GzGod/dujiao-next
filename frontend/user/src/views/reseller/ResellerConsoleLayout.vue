@@ -3,7 +3,7 @@
     <ResellerConsoleTopbar :title="currentTitle" :nav-groups="navGroups" />
 
     <div class="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-0 lg:px-6 lg:py-6">
-      <aside class="hidden w-60 shrink-0 lg:block">
+      <aside v-if="route.path !== '/reseller/apply'" class="hidden w-60 shrink-0 lg:block">
         <div class="sticky top-20 rounded-xl border bg-card p-3 shadow-sm">
           <nav class="space-y-4">
             <div v-for="group in navGroups" :key="group.key">
@@ -56,7 +56,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   Banknote,
   ClipboardCheck,
@@ -73,11 +73,13 @@ import { Card } from '@/components/ui/card'
 import ResellerConsoleTopbar from '../../components/reseller-console/ResellerConsoleTopbar.vue'
 import ResellerPageState from '../../components/reseller-console/ResellerPageState.vue'
 import { useResellerProfile } from '../../composables/reseller/useResellerProfile'
+import { getOnboardingProgress } from '../../utils/resellerOnboarding'
 import { canRenderResellerConsoleModule } from '../../utils/resellerConsole'
 
 const { t } = useI18n()
 const route = useRoute()
-const { loading: profileLoading, state: profileState, load: loadProfile } = useResellerProfile()
+const router = useRouter()
+const { snapshot, loading: profileLoading, state: profileState, load: loadProfile } = useResellerProfile()
 const profileReady = ref(false)
 
 type NavDef = { to: string; label: string; icon: Component }
@@ -135,6 +137,17 @@ const canRenderCurrentModule = computed(() => canRenderResellerConsoleModule(rou
 
 const initializeProfile = async () => {
   await loadProfile()
+  if (route.path === '/reseller' && snapshot.value) {
+    const profile = snapshot.value.profile
+    let needsSetup = profile?.status !== 'active'
+    if (!needsSetup && profile?.apply_domain) {
+      try {
+        const progress = await getOnboardingProgress(snapshot.value)
+        needsSetup = !progress.appearance || !progress.products || !progress.domainReady
+      } catch { needsSetup = true }
+    }
+    if (needsSetup && route.path === '/reseller') await router.replace('/reseller/apply')
+  }
   profileReady.value = true
 }
 

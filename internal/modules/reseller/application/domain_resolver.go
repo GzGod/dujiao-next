@@ -94,8 +94,10 @@ func (r *DomainResolver) ResolveHost(ctx context.Context, rawHost string) (resel
 
 // DomainProvisioningService polls provider status outside database transactions.
 type DomainProvisioningService struct {
-	Store    resellercontract.DomainProvisionStore
-	Provider resellercontract.DomainProvisioner
+	Store       resellercontract.DomainProvisionStore
+	Provider    resellercontract.DomainProvisioner
+	Claim       func(time.Time, string, int) ([]resellerdomain.Domain, error)
+	OriginCheck func(context.Context, resellerdomain.Domain) (string, *resellerdomain.DomainDNS, error)
 }
 
 func (s *DomainProvisioningService) Sync(ctx context.Context) error {
@@ -104,7 +106,11 @@ func (s *DomainProvisioningService) Sync(ctx context.Context) error {
 		return err
 	}
 	lease := hex.EncodeToString(random[:])
-	rows, err := s.Store.ClaimDomainChecks(time.Now(), lease, 10)
+	claim := s.Claim
+	if claim == nil {
+		claim = s.Store.ClaimDomainChecks
+	}
+	rows, err := claim(time.Now(), lease, 10)
 	if err != nil {
 		return err
 	}
@@ -112,7 +118,13 @@ func (s *DomainProvisioningService) Sync(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		id, dns, err := s.Provider.EnsureDomain(ctx, row.Domain)
+		var id string
+		var dns *resellerdomain.DomainDNS
+		if s.OriginCheck != nil {
+			id, dns, err = s.OriginCheck(ctx, row)
+		} else {
+			id, dns, err = s.Provider.EnsureDomain(ctx, row.Domain)
+		}
 		if err != nil {
 			dns = row.DNS
 			if dns == nil {

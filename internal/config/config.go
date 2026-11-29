@@ -293,6 +293,7 @@ type WebConfig struct {
 
 // ResellerConfig 分销商模式配置。
 type ResellerConfig struct {
+	OriginIPv4           string   `mapstructure:"origin_ipv4"`
 	Enabled              bool     `mapstructure:"enabled"`
 	MainHosts            []string `mapstructure:"main_hosts"`
 	TrustedForwardedHost bool     `mapstructure:"trusted_forwarded_host"`
@@ -312,6 +313,8 @@ func Load() *Config {
 	viper.AddConfigPath("./etc") // etc 文件夹
 
 	// 设置默认值（可选）
+	viper.SetDefault("reseller.origin_ipv4", "")
+	_ = viper.BindEnv("reseller.origin_ipv4", "RESELLER_ORIGIN_IPV4")
 	viper.SetDefault("app.secret_key", "change-me-32-byte-secret-key!!")
 	viper.SetDefault("app.totp_issuer", "Dujiao-Next")
 	viper.SetDefault("server.host", "0.0.0.0")

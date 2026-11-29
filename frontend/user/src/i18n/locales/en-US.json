@@ -1,4 +1,16 @@
 {
+  "storefrontSetup": {
+    "title": "Set up your storefront",
+    "look": "Appearance",
+    "products": "Products and pricing",
+    "dns": "Connect domain",
+    "ready": "Your storefront is ready",
+    "continue": "Confirm products and continue",
+    "check": "Check storefront status",
+    "needProduct": "Save settings for at least one product to continue.",
+    "wait": "Configure the DNS records below, then check again once DNS and HTTPS are ready.",
+    "error": "Could not load setup progress. Please retry."
+  },
   "resellerFrontend": {
     "redemption": "Your redemption portal",
     "redemptionHint": "Verified active domains automatically receive verification, submission and progress access. Disabling or removing the domain revokes access.",
@@ -1509,6 +1521,8 @@
       "stepReview": "Review",
       "stepActive": "Active",
       "stepRejected": "Rejected",
+      "waitReview": "Your domain was submitted with your application. DNS records will be available after approval.",
+      "domainInstructions": "Enter a storefront domain you control. After approval, copy the records from Domain Management to your DNS provider. HTTPS and store activation are automatic.",
       "benefitsTitle": "After activation you get"
     },
     "domains": {
@@ -1551,6 +1565,10 @@
       "checkQueued": "Check requested. Refresh shortly to see the result.",
       "dnsTitle": "Domain DNS setup",
       "dnsWaiting": "Waiting for automatic binding and DNS records. Processing normally starts within a minute.",
+      "originHint": "Add both records at your DNS provider and keep the TXT record until the site is online. Use DNS only in Cloudflare. Domain verification and HTTPS provisioning run automatically.",
+      "migrationAddress": "HTTPS is ready. Update the A record below and enable the Cloudflare proxy (orange cloud). The platform will check that the store is reachable.",
+      "migrationHint": "Add the TXT record below. The next step appears automatically once HTTPS is ready.",
+      "migrationDone": "Your domain is connected and the store is accessible.",
       "dnsHint": "Add these records at your DNS provider. In Cloudflare, start with DNS only and wait for DNS and HTTPS activation. Use {'@'} for the root domain; do not include https:// or a path.",
       "dnsPending": "Waiting for DNS",
       "tlsPending": "Waiting for HTTPS",

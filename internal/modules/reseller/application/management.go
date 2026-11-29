@@ -2,6 +2,11 @@ package application
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"golang.org/x/net/publicsuffix"
+	"net/netip"
+	"regexp"
 	"strings"
 	"time"
 
@@ -23,6 +28,7 @@ type ManagementService struct {
 }
 
 type ResellerApplyInput struct {
+	Domain string
 	Reason string
 }
 
@@ -78,6 +84,24 @@ func (s *ManagementService) ApplyUserReseller(userID uint, input ResellerApplyIn
 	if !s.cfg.Enabled || !s.cfg.SelfApplyEnabled {
 		return nil, resellercontract.ErrApplyDisabled
 	}
+	var host string
+	if input.Domain != "" || s.cfg.OriginIPv4 != "" {
+		var err error
+		host, err = normalizeAndValidateCustomDomain(input.Domain, s.cfg)
+		if err != nil {
+			return nil, err
+		}
+		if !validApplicationHost(host) || strings.Contains(input.Domain, ":") {
+			return nil, resellercontract.ErrDomainInvalid
+		}
+		bound, err := s.store.FindDomainByHost(host)
+		if err != nil {
+			return nil, err
+		}
+		if bound != nil && (bound.Profile == nil || bound.Profile.UserID != userID) {
+			return nil, resellercontract.ErrDomainConflict
+		}
+	}
 	reason := strings.TrimSpace(input.Reason)
 	existing, err := s.store.GetProfileByUserID(userID)
 	if err != nil {
@@ -85,9 +109,9 @@ func (s *ManagementService) ApplyUserReseller(userID uint, input ResellerApplyIn
 	}
 	if existing == nil {
 		profile := &resellerdomain.Profile{
-			UserID:           userID,
-			Status:           resellerdomain.ProfileStatusPendingReview,
-			ApplyReason:      reason,
+			UserID:      userID,
+			Status:      resellerdomain.ProfileStatusPendingReview,
+			ApplyReason: reason, ApplyDomain: host,
 			SettlementStatus: resellerdomain.SettlementStatusNormal,
 		}
 		if err := s.store.CreateProfile(profile); err != nil {
@@ -99,6 +123,7 @@ func (s *ManagementService) ApplyUserReseller(userID uint, input ResellerApplyIn
 	case resellerdomain.ProfileStatusRejected:
 		existing.Status = resellerdomain.ProfileStatusPendingReview
 		existing.ApplyReason = reason
+		existing.ApplyDomain = host
 		existing.RejectReason = ""
 		existing.ReviewedBy = nil
 		existing.ReviewedAt = nil
@@ -163,6 +188,11 @@ func (s *ManagementService) ApproveProfile(ctx context.Context, adminID, profile
 		profile.ReviewedAt = &now
 		if err := repoTx.UpdateProfile(profile); err != nil {
 			return err
+		}
+		if profile.ApplyDomain != "" {
+			if _, err := s.createCustomDomain(repoTx, profile.ID, profile.ApplyDomain); err != nil {
+				return err
+			}
 		}
 		result = &ResellerApproveResult{Profile: profile}
 		return nil
@@ -403,16 +433,63 @@ func (s *ManagementService) SubmitUserCustomDomain(userID uint, rawDomain string
 	if err != nil {
 		return nil, err
 	}
+	return s.createCustomDomain(s.store, profile.ID, domain)
+}
+
+var applicationHostPattern = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
+
+func validApplicationHost(host string) bool {
+	if len(host) > 253 || !applicationHostPattern.MatchString(host) {
+		return false
+	}
+	if _, err := publicsuffix.EffectiveTLDPlusOne(host); err != nil {
+		return false
+	}
+	for _, zone := range []string{"xuegaogx.cc", "xuegaoai.com", "evoxt.com", "localhost", "local", "internal"} {
+		if host == zone || strings.HasSuffix(host, "."+zone) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *ManagementService) createCustomDomain(store resellercontract.ManagementStore, profileID uint, domain string) (*resellerdomain.Domain, error) {
 	// Bound the number of pending/provider allocations for each reseller.
-	existingDomains, err := s.store.ListDomainsByResellerID(profile.ID)
+	existingDomains, err := store.ListDomainsByResellerID(profileID)
 	if err != nil {
 		return nil, err
 	}
 	if len(existingDomains) >= 10 {
 		return nil, resellercontract.ErrDomainInvalid
 	}
-	row, err := s.store.UpsertDomain(resellerdomain.Domain{
-		ResellerID:         profile.ID,
+	var token string
+	var dns *resellerdomain.DomainDNS
+	if s.cfg.OriginIPv4 != "" {
+		ip, err := netip.ParseAddr(s.cfg.OriginIPv4)
+		if err != nil || !ip.Is4() {
+			return nil, resellercontract.ErrDomainInvalid
+		}
+		zone, err := publicsuffix.EffectiveTLDPlusOne(domain)
+		if err != nil {
+			return nil, resellercontract.ErrDomainInvalid
+		}
+		label := strings.TrimSuffix(strings.TrimSuffix(domain, zone), ".")
+		txtHost := "_xuegao-verify"
+		if label == "" {
+			label = "@"
+		} else {
+			txtHost += "." + label
+		}
+		var proof [24]byte
+		if _, err := rand.Read(proof[:]); err != nil {
+			return nil, err
+		}
+		token = hex.EncodeToString(proof[:])
+		dns = &resellerdomain.DomainDNS{A: ip.String(), RecordName: label, TXTHost: txtHost, TXTValue: token, Status: "pending_dns", UpdatedAt: time.Now()}
+	}
+	row, err := store.UpsertDomain(resellerdomain.Domain{
+		VerificationToken: token, DNS: dns,
+		ResellerID:         profileID,
 		Domain:             domain,
 		Type:               resellerdomain.DomainTypeCustom,
 		VerificationStatus: resellerdomain.DomainVerificationPending,
@@ -420,7 +497,7 @@ func (s *ManagementService) SubmitUserCustomDomain(userID uint, rawDomain string
 		IsPrimary:          false,
 	})
 	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "already exists") {
+		if strings.Contains(strings.ToLower(err.Error()), "already exists") || strings.Contains(strings.ToLower(err.Error()), "unique") || strings.Contains(strings.ToLower(err.Error()), "duplicate") {
 			return nil, resellercontract.ErrDomainConflict
 		}
 		return nil, err
@@ -566,6 +643,9 @@ func (s *ManagementService) updateDomainStatus(ctx context.Context, adminID, dom
 		}
 		switch targetStatus {
 		case resellerdomain.DomainStatusActive:
+			if domain.VerificationToken != "" && (domain.DNS == nil || domain.DNS.Status != "ready") {
+				return resellercontract.ErrDomainStatusInvalid
+			}
 			if domain.Status != resellerdomain.DomainStatusPendingReview && domain.Status != resellerdomain.DomainStatusDisabled {
 				return resellercontract.ErrDomainStatusInvalid
 			}
@@ -746,7 +826,7 @@ func (s *ManagementService) UpdateDomainDNS(adminID, domainID uint, input resell
 		if row == nil {
 			return productcontract.ErrNotFound
 		}
-		if row.Type != resellerdomain.DomainTypeCustom {
+		if row.Type != resellerdomain.DomainTypeCustom || row.VerificationToken != "" {
 			return resellercontract.ErrDomainInvalid
 		}
 		row.DNS = &input

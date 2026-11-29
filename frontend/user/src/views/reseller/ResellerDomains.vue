@@ -60,7 +60,7 @@
         </div>
 
         <div class="divide-y divide-border">
-          <section class="grid gap-4 px-5 py-5 sm:px-6 lg:grid-cols-[180px_minmax(0,1fr)]">
+          <section v-if="systemDomain || !snapshot?.profile?.apply_domain" class="grid gap-4 px-5 py-5 sm:px-6 lg:grid-cols-[180px_minmax(0,1fr)]">
             <div class="flex items-start gap-3">
               <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                 <Link2 class="h-4 w-4" />
@@ -179,10 +179,10 @@
                       <ResellerStatusBadge v-if="item.dns" :label="t('resellerConsole.domains.' + (item.dns.status === 'ready' ? 'dnsReady' : item.dns.status === 'error' ? 'dnsError' : item.dns.status === 'pending_tls' ? 'tlsPending' : 'dnsPending'))" :tone="item.dns.status === 'ready' ? 'success' : 'warning'" />
                     </div>
                     <p v-if="item.dns?.error_code" class="mt-2 text-xs text-destructive">{{ t('resellerConsole.domains.' + (item.dns.error_code === 'certificate_failed' ? 'certificateFailed' : 'providerUnavailable')) }}</p>
-                    <template v-if="item.dns?.cname">
-                      <p class="mt-2 text-xs leading-relaxed text-muted-foreground">{{ t('resellerConsole.domains.dnsHint') }}</p>
+                    <template v-if="item.dns?.a || item.dns?.cname">
+                      <p class="mt-2 text-xs leading-relaxed text-muted-foreground">{{ t(isMigration(item) ? (item.dns.status === 'ready' ? 'resellerConsole.domains.migrationDone' : item.dns.status === 'pending_dns' ? 'resellerConsole.domains.migrationAddress' : 'resellerConsole.domains.migrationHint') : item.dns.a ? 'resellerConsole.domains.originHint' : 'resellerConsole.domains.dnsHint') }}</p>
                       <div class="mt-3 grid gap-2 text-xs">
-                        <div v-for="record in [{type:'CNAME',name:item.dns.record_name || '@',value:item.dns.cname}, ...(item.dns.txt_host ? [{type:'TXT',name:item.dns.txt_host,value:item.dns.txt_value}] : [])]" :key="record.type" class="grid gap-2 rounded-md border border-border bg-background p-3 sm:grid-cols-[60px_140px_minmax(0,1fr)_auto] sm:items-center">
+                        <div v-for="record in dnsRecords(item)" :key="record.type" class="grid gap-2 rounded-md border border-border bg-background p-3 sm:grid-cols-[60px_140px_minmax(0,1fr)_auto] sm:items-center">
                           <strong>{{ record.type }}</strong><code class="break-all">{{ record.name }}</code><code class="break-all">{{ record.value }}</code>
                           <ResellerCopyButton :value="record.value" :label="t('resellerConsole.common.copy')" />
                         </div>
@@ -235,7 +235,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { domainStage } from '../../utils/resellerWorkspace'
 import { useI18n } from 'vue-i18n'
 import { CircleAlert, ExternalLink, Globe2, Link2, Plus, RotateCw } from 'lucide-vue-next'
@@ -271,6 +271,15 @@ const alert = ref<PageAlert | null>(null)
 const domainForm = reactive({ domain: '' })
 
 const domains = computed(() => snapshot.value?.domains || [])
+const isMigration = (item: ResellerDomainData) => Boolean(item.dns?.a && item.dns.txt_host?.split('.')[0] === '_acme-challenge')
+const dnsRecords = (item: ResellerDomainData) => {
+  const dns = item.dns
+  if (!dns) return []
+  const address = { type: dns.a ? 'A' : 'CNAME', name: dns.record_name || '@', value: dns.a || dns.cname }
+  const proof = dns.txt_host ? [{ type: 'TXT', name: dns.txt_host, value: dns.txt_value }] : []
+  if (isMigration(item)) return dns.status === 'pending_tls' ? proof : [address]
+  return [address, ...proof]
+}
 const canSubmitDomain = computed(() => snapshot.value?.profile?.status === RESELLER_PROFILE_STATUS_ACTIVE)
 const isActiveVerifiedDomain = (domain: ResellerDomainData) =>
   domain.status === RESELLER_DOMAIN_STATUS_ACTIVE &&
@@ -349,5 +358,17 @@ const domainTypeLabel = (type?: string) => {
   return type || '-'
 }
 
-onMounted(load)
+let refreshTimer: ReturnType<typeof setTimeout> | undefined
+let mounted = true
+async function refreshMigrationStatus() {
+  try {
+    if (!document.hidden && customDomains.value.some(d => d.dns?.a && d.dns.status !== 'ready' && d.status !== 'disabled') && !loading.value && !checkingDomainId.value && !submitting.value) {
+      const response = await resellerAPI.managementProfile()
+      if (mounted) snapshot.value = response.data.data || null
+    }
+  } catch { /* A subsequent poll retries transient failures. */ }
+  finally { if (mounted) refreshTimer = setTimeout(refreshMigrationStatus, 30000) }
+}
+onMounted(() => { void load(); refreshTimer = setTimeout(refreshMigrationStatus, 30000) })
+onUnmounted(() => { mounted = false; clearTimeout(refreshTimer) })
 </script>

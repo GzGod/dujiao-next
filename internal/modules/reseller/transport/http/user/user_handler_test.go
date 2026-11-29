@@ -89,7 +89,7 @@ func TestUserHandlerApplyAndSnapshot(t *testing.T) {
 	profile := &resellerdomain.Profile{ID: 9, UserID: 7, Status: resellerdomain.ProfileStatusPendingReview}
 	h := NewUserHandler(managementStub{profile: profile}, siteConfigStub{}, uploadStub{})
 
-	c, recorder := newUserHandlerTestContext(http.MethodPost, "/api/v1/user/reseller/apply", []byte(`{"reason":"operate"}`), 7)
+	c, recorder := newUserHandlerTestContext(http.MethodPost, "/api/v1/user/reseller/apply", []byte(`{"reason":"operate","domain":"shop.example.org"}`), 7)
 	h.ApplyProfile(c)
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d body=%s", recorder.Code, recorder.Body.String())

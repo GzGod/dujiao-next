@@ -8,6 +8,7 @@ import (
 
 // Domain 分销商域名绑定。
 type DomainDNS struct {
+	A          string    `json:"a,omitempty"`
 	ErrorCode  string    `json:"error_code,omitempty"`
 	CNAME      string    `json:"cname"`
 	RecordName string    `json:"record_name"`

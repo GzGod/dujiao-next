@@ -21,6 +21,7 @@ type AdminResellerProfileResp struct {
 	ID                   uint                          `json:"id"`
 	UserID               uint                          `json:"user_id"`
 	Status               string                        `json:"status"`
+	ApplyDomain          string                        `json:"apply_domain,omitempty"`
 	ApplyReason          string                        `json:"apply_reason,omitempty"`
 	RejectReason         string                        `json:"reject_reason,omitempty"`
 	DefaultMarkupPercent string                        `json:"default_markup_percent"`
@@ -67,6 +68,7 @@ func NewAdminResellerProfileResp(profile *resellerdomain.Profile) *AdminReseller
 		UserID:               profile.UserID,
 		Status:               profile.Status,
 		ApplyReason:          profile.ApplyReason,
+		ApplyDomain:          profile.ApplyDomain,
 		RejectReason:         profile.RejectReason,
 		DefaultMarkupPercent: profile.DefaultMarkupPercent.String(),
 		MaxMarkupPercent:     profile.MaxMarkupPercent.String(),

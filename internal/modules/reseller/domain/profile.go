@@ -32,6 +32,7 @@ type Profile struct {
 	ID                   uint                   `gorm:"primarykey" json:"id"`
 	UserID               uint                   `gorm:"not null;uniqueIndex" json:"user_id"`
 	Status               string                 `gorm:"type:varchar(32);index;not null;default:'pending_review'" json:"status"`
+	ApplyDomain          string                 `gorm:"type:varchar(253)" json:"apply_domain,omitempty"`
 	ApplyReason          string                 `gorm:"type:text" json:"apply_reason,omitempty"`
 	RejectReason         string                 `gorm:"type:text" json:"reject_reason,omitempty"`
 	DefaultMarkupPercent money.Amount           `gorm:"type:decimal(10,2);not null;default:0" json:"default_markup_percent"`

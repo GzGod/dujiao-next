@@ -208,6 +208,7 @@ export interface ResellerProfileSummaryData {
 export interface ResellerManagementProfileData {
     id: number
     status: string
+    apply_domain?: string
     apply_reason?: string
     reject_reason?: string
     default_markup_percent: string
@@ -219,7 +220,7 @@ export interface ResellerManagementProfileData {
 }
 
 export interface ResellerDomainData {
- dns?: { error_code?: string; cname: string; record_name: string; txt_host: string; txt_value: string; status: string; updated_at: string }
+ dns?: { error_code?: string; a?: string; cname: string; record_name: string; txt_host: string; txt_value: string; status: string; updated_at: string }
     id: number
     domain: string
     type: string
@@ -240,6 +241,7 @@ export interface ResellerManagementSnapshotData {
 }
 
 export interface ResellerApplyPayload {
+    domain: string
     reason?: string
 }
 

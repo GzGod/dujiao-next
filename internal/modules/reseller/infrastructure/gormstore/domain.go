@@ -212,8 +212,20 @@ func normalizeDomainForRepository(raw string) string {
 
 // ClaimDomainChecks uses a conditional write to lease work across replicas.
 func (r *Store) ClaimDomainChecks(now time.Time, lease string, limit int) ([]resellerdomain.Domain, error) {
+	return r.claimDomainChecks(now, lease, limit, false)
+}
+
+func (r *Store) ClaimOriginDomainChecks(now time.Time, lease string, limit int) ([]resellerdomain.Domain, error) {
+	return r.claimDomainChecks(now, lease, limit, true)
+}
+
+func (r *Store) claimDomainChecks(now time.Time, lease string, limit int, origin bool) ([]resellerdomain.Domain, error) {
 	var candidates []resellerdomain.Domain
-	err := r.db.Where("reseller_domains.deleted_at IS NULL AND reseller_domains.type = ? AND reseller_domains.status IN ? AND (next_check_at IS NULL OR next_check_at <= ?)", resellerdomain.DomainTypeCustom, []string{resellerdomain.DomainStatusPendingReview, resellerdomain.DomainStatusActive}, now).
+	query := r.db
+	if origin {
+		query = query.Where("reseller_domains.verification_token <> '' AND reseller_domains.status = ?", resellerdomain.DomainStatusPendingReview)
+	}
+	err := query.Where("reseller_domains.deleted_at IS NULL AND reseller_domains.type = ? AND reseller_domains.status IN ? AND (next_check_at IS NULL OR next_check_at <= ?)", resellerdomain.DomainTypeCustom, []string{resellerdomain.DomainStatusPendingReview, resellerdomain.DomainStatusActive}, now).
 		Joins("JOIN reseller_profiles ON reseller_profiles.id = reseller_domains.reseller_id AND reseller_profiles.deleted_at IS NULL AND reseller_profiles.status = ?", resellerdomain.ProfileStatusActive).
 		Select("reseller_domains.*").Order("next_check_at ASC, reseller_domains.id ASC").Limit(limit).Find(&candidates).Error
 	if err != nil {

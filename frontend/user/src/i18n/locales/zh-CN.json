@@ -1,4 +1,16 @@
 {
+  "storefrontSetup": {
+    "title": "分站建站向导",
+    "look": "店铺外观",
+    "products": "商品与售价",
+    "dns": "连接域名",
+    "ready": "分站已就绪",
+    "continue": "确认商品，继续",
+    "check": "检查开通状态",
+    "needProduct": "请先保存至少一个商品的销售设置。",
+    "wait": "请按下方记录配置 DNS，解析和证书就绪后再次检查。",
+    "error": "读取建站进度失败，请重试。"
+  },
   "resellerFrontend": {
     "redemption": "分站专属核销入口",
     "redemptionHint": "域名验证并启用后自动开放验码、提交和进度查询权限；停用或解绑后自动取消。",
@@ -1456,6 +1468,8 @@
       "stepReview": "平台审核",
       "stepActive": "已启用",
       "stepRejected": "已驳回",
+      "waitReview": "域名已随申请提交。审批通过后，可直接查看 DNS 记录。",
+      "domainInstructions": "填写你管理的商城域名。审核通过后，到「域名管理」复制 DNS 记录。解析生效后，平台自动签发证书并开通店铺。",
       "benefitsTitle": "开通后你将获得"
     },
     "domains": {
@@ -1498,6 +1512,10 @@
       "checkQueued": "已提交检查请求，请稍后刷新查看。",
       "dnsTitle": "域名解析配置",
       "dnsWaiting": "正在等待自动绑定并生成 DNS 记录，通常一分钟内开始处理。",
+      "originHint": "在 DNS 服务商添加下列 A 和 TXT 记录，保留 TXT 至站点上线。Cloudflare 请选择“仅 DNS”。平台将自动验证域名并签发 HTTPS 证书。",
+      "migrationAddress": "证书已就绪。现在将下方 A 记录指向新服务器，并开启 Cloudflare 橙云。系统会自动确认站点是否可访问。",
+      "migrationHint": "添加下方 TXT 即可。证书签好后，本页会自动显示下一步。",
+      "migrationDone": "域名已接入，店铺可以访问。",
       "dnsHint": "在域名服务商添加以下记录。Cloudflare 先选择“仅 DNS”，等待解析和 HTTPS 证书生效。根域名填 {'@'}；不要填写 https:// 或路径。",
       "dnsPending": "等待 DNS 解析",
       "tlsPending": "等待 HTTPS 证书",

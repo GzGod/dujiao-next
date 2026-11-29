@@ -63,6 +63,7 @@ type ResellerManagementProfileResp struct {
 	SupplyGrade          string     `json:"supply_grade,omitempty"`
 	ID                   uint       `json:"id"`
 	Status               string     `json:"status"`
+	ApplyDomain          string     `json:"apply_domain,omitempty"`
 	ApplyReason          string     `json:"apply_reason,omitempty"`
 	RejectReason         string     `json:"reject_reason,omitempty"`
 	DefaultMarkupPercent string     `json:"default_markup_percent"`
@@ -251,6 +252,7 @@ func NewResellerManagementProfileResp(profile *resellerdomain.Profile) *Reseller
 		ID:                   profile.ID,
 		Status:               profile.Status,
 		ApplyReason:          profile.ApplyReason,
+		ApplyDomain:          profile.ApplyDomain,
 		RejectReason:         profile.RejectReason,
 		DefaultMarkupPercent: profile.DefaultMarkupPercent.String(),
 		MaxMarkupPercent:     profile.MaxMarkupPercent.String(),

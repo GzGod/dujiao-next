@@ -359,3 +359,63 @@ func TestDomainDNSInstructionsPersistWithoutApproving(t *testing.T) {
 		}
 	}
 }
+
+func TestOriginDomainInstructionsOnSubmission(t *testing.T) {
+	db := openResellerManagementServiceTestDB(t)
+	user := seedResellerManagementUser(t, db, "origin@example.test")
+	profile := resellerdomain.Profile{UserID: user.ID, Status: resellerdomain.ProfileStatusActive}
+	if err := db.Create(&profile).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc := NewResellerManagementService(resellergormstore.New(db), config.ResellerConfig{Enabled: true, OriginIPv4: "192.0.2.1"})
+	seen := map[string]bool{}
+	for host, label := range map[string]string{"example.org": "@", "store.example.co.uk": "store"} {
+		row, err := svc.SubmitUserCustomDomain(user.ID, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if row.DNS == nil || row.DNS.A != "192.0.2.1" || row.DNS.RecordName != label || len(row.DNS.TXTValue) != 48 || seen[row.DNS.TXTValue] {
+			t.Fatalf("incorrect records for %s", host)
+		}
+		seen[row.DNS.TXTValue] = true
+		if _, err := svc.ApproveDomain(context.Background(), 1, row.ID); err == nil {
+			t.Fatal("approved without ownership proof")
+		}
+	}
+}
+
+func TestApprovalBindsSubmittedDomainAtomically(t *testing.T) {
+	db := openResellerManagementServiceTestDB(t)
+	repo := resellergormstore.New(db)
+	svc := NewResellerManagementService(repo, config.ResellerConfig{Enabled: true, SelfApplyEnabled: true, OriginIPv4: "192.0.2.1"})
+	user := seedResellerManagementUser(t, db, "onboarding@example.test")
+	if _, err := svc.ApplyUserReseller(user.ID, ResellerApplyInput{}); err == nil {
+		t.Fatal("missing domain accepted")
+	}
+	profile, err := svc.ApplyUserReseller(user.ID, ResellerApplyInput{Domain: "Shop.Example.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if profile.ApplyDomain != "shop.example.org" {
+		t.Fatal("domain missing from application")
+	}
+	other := seedResellerManagementUser(t, db, "other-onboarding@example.test")
+	otherProfile, err := svc.ApplyUserReseller(other.ID, ResellerApplyInput{Domain: "shop.example.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = svc.ApproveProfile(context.Background(), 1, profile.ID, ResellerApproveInput{}); err != nil {
+		t.Fatal(err)
+	}
+	domains, err := repo.ListDomainsByResellerID(profile.ID)
+	if err != nil || len(domains) != 1 || domains[0].DNS == nil || domains[0].DNS.A != "192.0.2.1" || domains[0].DNS.TXTValue == "" || domains[0].Status != resellerdomain.DomainStatusPendingReview {
+		t.Fatal("approval did not prepare DNS instructions", err)
+	}
+	if _, err = svc.ApproveProfile(context.Background(), 1, otherProfile.ID, ResellerApproveInput{}); err == nil {
+		t.Fatal("duplicate binding accepted")
+	}
+	pending, err := repo.GetProfileByID(otherProfile.ID)
+	if err != nil || pending.Status != resellerdomain.ProfileStatusPendingReview {
+		t.Fatal("failed binding did not roll back approval")
+	}
+}

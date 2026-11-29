@@ -4,9 +4,11 @@ import (
 	"context"
 	"github.com/dujiao-next/internal/app/container"
 	resellerapp "github.com/dujiao-next/internal/modules/reseller/application"
+	"github.com/dujiao-next/internal/modules/reseller/infrastructure/origin"
 	railwayapi "github.com/dujiao-next/internal/modules/reseller/infrastructure/railwayapi"
 	adminhttp "github.com/dujiao-next/internal/modules/reseller/transport/http/admin"
 	userhttp "github.com/dujiao-next/internal/modules/reseller/transport/http/user"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -70,7 +72,8 @@ func StartDomainProvisioning(c *container.Container) {
 	project := os.Getenv("RAILWAY_PROJECT_ID")
 	environment := os.Getenv("RAILWAY_ENVIRONMENT_ID")
 	service := os.Getenv("RAILWAY_SERVICE_ID")
-	if token == "" || project == "" || environment == "" || service == "" || !c.Config.Reseller.Enabled {
+	originIP := strings.TrimSpace(c.Config.Reseller.OriginIPv4)
+	if !c.Config.Reseller.Enabled || (originIP == "" && (token == "" || project == "" || environment == "" || service == "")) {
 		return
 	}
 	provisioningOnce.Do(func() {
@@ -80,6 +83,12 @@ func StartDomainProvisioning(c *container.Container) {
 		}
 		provider := &railwayapi.Client{Token: token, ProjectID: project, EnvironmentID: environment, ServiceID: service, Port: port}
 		worker := &resellerapp.DomainProvisioningService{Store: c.ResellerStore, Provider: provider}
+		if originIP != "" {
+			ip := netip.MustParseAddr(originIP)
+			provider := origin.Provider{IP: ip, Directory: "/var/lib/aishop-domain-origin"}
+			worker.Claim = c.ResellerStore.ClaimOriginDomainChecks
+			worker.OriginCheck = provider.Check
+		}
 		go func() {
 			ticker := time.NewTicker(time.Minute)
 			defer ticker.Stop()
