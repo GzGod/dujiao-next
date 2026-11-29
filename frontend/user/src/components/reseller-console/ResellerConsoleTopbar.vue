@@ -233,7 +233,8 @@ const brandSiteName = computed(() => {
 
 const brandLogo = computed(() => {
   const raw = String(appStore.config?.brand?.site_logo || '').trim()
-  return raw ? getImageUrl(raw) : ''
+  if (raw) return getImageUrl(raw)
+  return theme.value === 'dark' ? '/brand/xuegaoai-horizontal-dark-0333e3dc29.svg' : '/brand/xuegaoai-horizontal-04f33b87fb.svg'
 })
 
 const isActive = (path: string) => {
