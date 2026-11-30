@@ -245,7 +245,7 @@ func (h *AdminHandler) AdminListOrders(c *gin.Context) {
 		if order.WalletPaidAmount.Decimal.IsPositive() && !order.OnlinePaidAmount.Decimal.IsPositive() {
 			channelType = "wallet"
 		} else if h.payments != nil {
-			if pays, pErr := h.payments.ListPaymentsByOrderID(order.ID); pErr == nil && len(pays) > 0 {
+			if pays, pErr := h.payments.ListByOrderID(order.ID); pErr == nil && len(pays) > 0 {
 				for _, p := range pays {
 					if p.Status == "success" {
 						channelType = paymentDisplayChannelType(p)
