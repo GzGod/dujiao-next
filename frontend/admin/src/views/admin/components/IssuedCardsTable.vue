@@ -49,7 +49,7 @@ async function refreshProgress() {
         for (const procurement of procurements.filter(p => p.upstream_order_no)) {
           if (current !== generation) return
           const rawCode = String((procurement as any).upstream_payload || '').trim()
-          upstreamCodes.push({ orderNo: procurement.upstream_order_no, rawCode })
+          upstreamCodes.push({ orderNo: String(procurement.upstream_order_no || ''), rawCode })
           try {
             const result = await adminAPI.getProcurementRedemption(procurement.id)
             statuses.push(String(result.data.data?.progress_status || 'unknown'))
