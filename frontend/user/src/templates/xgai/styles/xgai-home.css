@@ -229,11 +229,15 @@
   justify-content: space-between;
   gap: 24px;
   margin-bottom: 32px;
-  max-width: 100%;
+  /* The glass canvas extends 12px beyond the buttons on each side. */
+  padding: 12px;
+  margin-inline: -12px;
+  margin-top: -12px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
+.xprod__head > .glass-segment { flex: none; width: max-content; max-width: none; }
 .xprod__head::-webkit-scrollbar { display: none; }
 .xprod__grid {
   display: grid;

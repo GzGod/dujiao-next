@@ -38,6 +38,16 @@ func obj(v interface{}) object {
 }
 func link(path, label string) string { return `<a href="` + esc(path) + `">` + esc(label) + `</a>` }
 
+// MainSiteOnly leaves the SPA mount empty for reseller storefronts.
+func MainSiteOnly(render web.PageRenderer) web.PageRenderer {
+	return func(c *gin.Context) (*web.Page, error) {
+		if !reseller.TenantOrMain(c.Request.Context()).IsMain {
+			return nil, nil
+		}
+		return render(c)
+	}
+}
+
 // New returns an HTML projection for anonymous, public pages only. It deliberately
 // does not use User-Agent sniffing or render protected order/account routes.
 func New(config, products, product, post gin.HandlerFunc, sources ...gin.HandlerFunc) web.PageRenderer {

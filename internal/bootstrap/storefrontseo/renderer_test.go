@@ -157,3 +157,19 @@ func TestPublicProjectionSupportsHeadWithoutForwardingBody(t *testing.T) {
 		t.Fatalf("HEAD projection failed %d %v", status, err)
 	}
 }
+
+func TestMainSiteOnlySkipsResellerCatalog(t *testing.T) {
+	calls := 0
+	read := func(c *gin.Context) { calls++; c.JSON(200, gin.H{"status_code": 500}) }
+	render := MainSiteOnly(New(read, read, read, read))
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest("GET", "/", nil)
+	if _, err := render(c); err == nil || calls != 1 {
+		t.Fatal("main site must invoke the renderer")
+	}
+	c.Request = c.Request.WithContext(reseller.WithTenantContext(c.Request.Context(), reseller.ResellerTenantContext("sub.test", 7, 9, "sub.test")))
+	page, err := render(c)
+	if page != nil || err != nil || calls != 1 {
+		t.Fatal("reseller must load the SPA without reading the main catalog")
+	}
+}

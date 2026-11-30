@@ -55,6 +55,7 @@ import (
 	telegramchanneltransport "github.com/dujiao-next/internal/modules/telegram/channelbot/transport/http"
 	"github.com/dujiao-next/internal/web"
 
+	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
 	"github.com/gin-gonic/gin"
 )
 
@@ -312,8 +313,9 @@ func SetupRouter(cfg *config.Config, c *container.Container) *gin.Engine {
 				ctx.Status(404)
 				return true
 			}
+			ctx.Request = ctx.Request.WithContext(resellercontract.WithTenantContext(ctx.Request.Context(), tenant))
 			return userResellerHandler.TryServeFrontend(ctx, tenant)
-		}, storefrontseo.New(publicConfigHandler.GetConfig, publicCatalogHandler.GetProducts, publicCatalogHandler.GetProductBySlug, publicContentHandler.GetPostBySlug, publicCategoryHandler.List, publicContentHandler.GetPosts)); err != nil {
+		}, storefrontseo.MainSiteOnly(storefrontseo.New(publicConfigHandler.GetConfig, publicCatalogHandler.GetProducts, publicCatalogHandler.GetProductBySlug, publicContentHandler.GetPostBySlug, publicCategoryHandler.List, publicContentHandler.GetPosts))); err != nil {
 			log.Sugar().Fatalf("注册 user SPA 失败: %v", err)
 		}
 	}

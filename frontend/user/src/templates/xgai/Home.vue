@@ -1,5 +1,6 @@
 <template>
   <div class="xhome">
+    <AnnouncementModal v-if="resellerAnnouncement" v-model:visible="announcementVisible" :announcement="resellerAnnouncement" />
     <PartnerInvitation v-if="appStore.canAccessResellerConsole" />
     <section class="xshop-intro x-container">
       <div><small class="x-eyebrow">{{ t('xgai.products.eyebrow') }}</small><h1>{{ t('xgai.shop.title') }}</h1><p>{{ t('xgai.shop.description') }}</p></div>
@@ -180,7 +181,9 @@
 
 <script setup lang="ts">
 import PartnerInvitation from './components/PartnerInvitation.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import AnnouncementModal from '@/components/AnnouncementModal.vue'
+import { useAnnouncement } from '@/composables/useAnnouncement'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
@@ -205,6 +208,12 @@ const SESSION_URL = 'https://chatgpt.com/api/auth/session'
 const { t } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
+const resellerAnnouncement = computed(() => appStore.isResellerTenant ? appStore.config?.announcement : undefined)
+const announcementVisible = ref(false)
+const { shouldShow } = useAnnouncement()
+watch(() => resellerAnnouncement.value?.version, () => {
+  announcementVisible.value = shouldShow(resellerAnnouncement.value)
+}, { immediate: true })
 const userAuthStore = useUserAuthStore()
 const { getLocalizedText } = useLocalized()
 
