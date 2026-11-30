@@ -220,13 +220,21 @@
 .xtrust__row span { color: var(--x-ink-3); font-size: 14px; line-height: 1.55; }
 
 /* ---------- 商品 ---------- */
+.xhome {
+  overflow-x: clip;
+}
 .xprod__head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
   margin-bottom: 32px;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.xprod__head::-webkit-scrollbar { display: none; }
 .xprod__grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
