@@ -14,6 +14,7 @@ import (
 	"github.com/dujiao-next/internal/constants"
 	orderrefund "github.com/dujiao-next/internal/modules/order/application/refund"
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
+	"github.com/dujiao-next/internal/persistence/gormdb"
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
 	"github.com/dujiao-next/internal/shared/money"
@@ -77,7 +78,7 @@ func callHeroSMS(ctx context.Context, params url.Values) (string, error) {
 
 func loadEligibleOrder(app *container.Container, userID uint, orderNo string) (*orderdomain.Order, error) {
 	var order orderdomain.Order
-	if err := app.DB.Preload("Items").Preload("Children.Items").
+	if err := gormdb.DB.Preload("Items").Preload("Children.Items").
 		Where("order_no = ? AND user_id = ? AND parent_id IS NULL AND deleted_at IS NULL", orderNo, userID).
 		First(&order).Error; err != nil {
 		return nil, err
@@ -152,7 +153,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			return
 		}
 		var list []Activation
-		_ = app.DB.Where("order_id = ?", order.ID).Order("id ASC").Find(&list).Error
+		_ = gormdb.DB.Where("order_id = ?", order.ID).Order("id ASC").Find(&list).Error
 		if len(list) > 0 {
 			last := &list[len(list)-1]
 			if last.Status == "waiting" {
@@ -166,14 +167,14 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 						last.SMSCode = code
 						last.Status = "received"
 						last.UpdatedAt = now
-						_ = app.DB.Save(last).Error
+						_ = gormdb.DB.Save(last).Error
 						// Mark order delivered/completed
-						_ = app.DB.Model(&orderdomain.Order{}).Where("id = ? OR parent_id = ?", order.ID, order.ID).
+						_ = gormdb.DB.Model(&orderdomain.Order{}).Where("id = ? OR parent_id = ?", order.ID, order.ID).
 							Updates(map[string]interface{}{"status": constants.OrderStatusDelivered, "updated_at": now}).Error
 					} else if raw == "STATUS_CANCEL" {
 						last.Status = "canceled"
 						last.UpdatedAt = time.Now()
-						_ = app.DB.Save(last).Error
+						_ = gormdb.DB.Save(last).Error
 					}
 				}
 			}
@@ -192,7 +193,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			return
 		}
 		var list []Activation
-		_ = app.DB.Where("order_id = ?", order.ID).Order("id ASC").Find(&list).Error
+		_ = gormdb.DB.Where("order_id = ?", order.ID).Order("id ASC").Find(&list).Error
 		for _, item := range list {
 			if item.Status == "received" {
 				c.JSON(http.StatusConflict, gin.H{"status_code": 409, "msg": "该订单已收到验证码，无法重复取号"})
@@ -215,7 +216,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 				_, _ = callHeroSMS(ctx, url.Values{"action": {"setStatus"}, "id": {prev.ActivationID}, "status": {"8"}})
 				prev.Status = "canceled"
 				prev.UpdatedAt = time.Now()
-				_ = app.DB.Save(prev).Error
+				_ = gormdb.DB.Save(prev).Error
 			}
 		}
 		raw, err := callHeroSMS(ctx, url.Values{
@@ -249,7 +250,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			CreatedAt:    now,
 			UpdatedAt:    now,
 		}
-		if err := app.DB.Create(&act).Error; err != nil {
+		if err := gormdb.DB.Create(&act).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"status_code": 500, "msg": "保存取号记录失败"})
 			return
 		}
@@ -268,7 +269,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			return
 		}
 		var list []Activation
-		_ = app.DB.Where("order_id = ?", order.ID).Order("id ASC").Find(&list).Error
+		_ = gormdb.DB.Where("order_id = ?", order.ID).Order("id ASC").Find(&list).Error
 		for _, item := range list {
 			if item.Status == "received" {
 				c.JSON(http.StatusConflict, gin.H{"status_code": 409, "msg": "该订单已收到验证码，无法退款"})
@@ -300,7 +301,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 				return
 			}
 		}
-		_ = app.DB.Model(&Activation{}).Where("order_id = ? AND status = ?", order.ID, "waiting").
+		_ = gormdb.DB.Model(&Activation{}).Where("order_id = ? AND status = ?", order.ID, "waiting").
 			Updates(map[string]interface{}{"status": "refunded", "updated_at": time.Now()}).Error
 		response.Success(c, gin.H{"refunded": true})
 	})
