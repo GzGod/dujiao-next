@@ -204,8 +204,12 @@
 
 @media (max-width: 860px) {
   .xh { background: rgba(250, 250, 248, 0.9); }
+  .xh__inner { gap: 8px; }
+  .xh__inner > .xh__logo { flex: 1 1 0; min-width: 0; overflow: hidden; }
+  .xh__inner .xh__logo-img { max-width: 100%; object-position: left center; }
+  .xh__actions { flex: none; gap: 6px; }
   .xh__lang,
-  .xh__buy { display: none; }
+  .xh__actions > .x-btn.xh__buy { display: none; }
   .xh__burger {
     position: relative;
     width: 38px;
