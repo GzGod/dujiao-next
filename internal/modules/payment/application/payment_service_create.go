@@ -175,6 +175,11 @@ func (s *PaymentService) CreatePayment(input CreatePaymentInput) (*CreatePayment
 			if err := validateOrderChannelEligibility(*channel, &lockedOrder); err != nil {
 				return err
 			}
+			if lockedOrder.NeedInvoice &&
+				!strings.EqualFold(strings.TrimSpace(channel.ChannelType), constants.PaymentChannelTypeAlipay) &&
+				!strings.EqualFold(strings.TrimSpace(channel.ProviderType), constants.PaymentChannelTypeAlipay) {
+				return ErrPaymentChannelInactive
+			}
 
 			// 校验商品是否允许该支付渠道（传入 tx 避免 SQLite 自锁）
 			allItems := lockedOrder.Items

@@ -145,6 +145,11 @@
               <div v-if="!embedded || hasPositiveAmount(previewWholesale)"><span>{{ t('checkout.previewWholesale') }}</span><span :class="{ 'is-green': hasPositiveAmount(previewWholesale) }">{{ formatDiscountPrice(previewWholesale, previewCurrency) }}</span></div>
             </template>
             <div v-if="Number(previewMemberDiscount) > 0"><span>{{ t('checkout.previewMemberDiscount') }}</span><span class="is-gold">-{{ formatPrice(previewMemberDiscount, previewCurrency) }}</span></div>
+            <div v-if="needInvoice && hasPositiveAmount(previewInvoiceFee)"><span>发票税费 (6%)</span><span>+{{ formatPrice(previewInvoiceFee, previewCurrency) }}</span></div>
+            <label class="xck__invoice-opt" style="display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:13px;cursor:pointer;user-select:none;">
+              <input v-model="needInvoice" type="checkbox" :disabled="submitting || Boolean(createdPayment)" />
+              <span>需要开具发票（+6% 税费）</span>
+            </label>
             <div class="is-total"><span>{{ t('checkout.previewTotal') }}</span><span>{{ formatPrice(previewTotal, previewCurrency) }}</span><slot name="quantity" /></div>
           </div>
 
@@ -265,7 +270,7 @@ const paymentStage = ref<'form' | 'loading' | 'payment'>('form')
 const createdPayment = ref<any>(null)
 const createdAsGuest = ref(false)
 let createdFingerprint = ''
-const orderFingerprint = () => JSON.stringify({ email: guestEmail.value.trim(), password: guestPassword.value, coupon: couponCode.value, items: cartItems.value, manual: manualFormData.value })
+const orderFingerprint = () => JSON.stringify({ email: guestEmail.value.trim(), password: guestPassword.value, coupon: couponCode.value, invoice: needInvoice.value, items: cartItems.value, manual: manualFormData.value })
 let disposed = false
 let dust: import('../../utils/paymentDust').PaymentDust | undefined
 let animationDone = Promise.resolve()
@@ -296,11 +301,11 @@ const {
   itemStockExceeded, itemStockHint,
   checkoutItemCurrency, checkoutItemPriceParts, checkoutItemOriginalPriceParts, checkoutItemHasPriceDiscount,
   manualFormProducts, manualFormData, submitAttempted, getManualFieldLabel, getManualFieldPlaceholder, manualFieldError,
-  couponCode, isResellerTenant,
+  couponCode, needInvoice, isResellerTenant,
   checkoutMode, guestEmail, guestPassword, guestEmailValid,
   guestCaptchaEnabled, captchaProvider, guestCaptchaPayload, guestTurnstileToken, guestTurnstileSiteKey,
   guestImageCaptchaRef, guestTurnstileRef, handleGuestCaptchaConfigStale,
-  previewCurrency, previewOriginal, previewCoupon, previewPromotion, previewWholesale, previewMemberDiscount, previewTotal,
+  previewCurrency, previewOriginal, previewCoupon, previewPromotion, previewWholesale, previewInvoiceFee, previewMemberDiscount, previewTotal,
   previewLoading, couponRefreshing, previewStatusText, hasPositiveAmount, formatDiscountPrice, checkoutAlert,
   showBalanceOption, walletLoading, walletBalance, useBalance, walletOnlyPayment,
   expectedWalletPaidDisplay, expectedOnlinePayDisplay, expectedOnlinePayCents,

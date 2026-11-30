@@ -21,6 +21,8 @@ type OrderSummary struct {
 	MemberDiscountAmount    money.Amount    `json:"member_discount_amount"`
 	PromotionDiscountAmount money.Amount    `json:"promotion_discount_amount"`
 	WholesaleDiscountAmount money.Amount    `json:"wholesale_discount_amount"`
+	NeedInvoice             bool            `json:"need_invoice"`
+	InvoiceFeeAmount        money.Amount    `json:"invoice_fee_amount"`
 	TotalAmount             money.Amount    `json:"total_amount"`
 	CreatedAt               time.Time       `json:"created_at"`
 	Items                   []OrderItemResp `json:"items,omitempty"`
@@ -37,6 +39,8 @@ func NewOrderSummary(o *orderdomain.Order) OrderSummary {
 		MemberDiscountAmount:    o.MemberDiscountAmount,
 		PromotionDiscountAmount: o.PromotionDiscountAmount,
 		WholesaleDiscountAmount: o.WholesaleDiscountAmount,
+		NeedInvoice:             o.NeedInvoice,
+		InvoiceFeeAmount:        o.InvoiceFeeAmount,
 		TotalAmount:             o.TotalAmount,
 		CreatedAt:               o.CreatedAt,
 	}
@@ -74,6 +78,8 @@ type OrderDetail struct {
 	MemberDiscountAmount     money.Amount      `json:"member_discount_amount"`
 	PromotionDiscountAmount  money.Amount      `json:"promotion_discount_amount"`
 	WholesaleDiscountAmount  money.Amount      `json:"wholesale_discount_amount"`
+	NeedInvoice              bool              `json:"need_invoice"`
+	InvoiceFeeAmount         money.Amount      `json:"invoice_fee_amount"`
 	TotalAmount              money.Amount      `json:"total_amount"`
 	WalletPaidAmount         money.Amount      `json:"wallet_paid_amount"`
 	OnlinePaidAmount         money.Amount      `json:"online_paid_amount"`
@@ -127,6 +133,8 @@ func newOrderDetailWithRiskHold(o *orderdomain.Order, parentBlocked bool) OrderD
 		MemberDiscountAmount:    o.MemberDiscountAmount,
 		PromotionDiscountAmount: o.PromotionDiscountAmount,
 		WholesaleDiscountAmount: o.WholesaleDiscountAmount,
+		NeedInvoice:             o.NeedInvoice,
+		InvoiceFeeAmount:        o.InvoiceFeeAmount,
 		TotalAmount:             o.TotalAmount,
 		WalletPaidAmount:        o.WalletPaidAmount,
 		OnlinePaidAmount:        o.OnlinePaidAmount,

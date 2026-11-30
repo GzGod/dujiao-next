@@ -660,6 +660,7 @@ watch(() => [props.modelValue, props.order?.id], () => { riskListKinds.value = [
 const riskError = ref('')
 const fraudUpstream = ref<{ id: number; order_no: string; error?: boolean; state?: {
   can_refund: boolean; financial_status: string; progress_status: string; release_status?: string;
+  release_generation?: number; release_reason?: string; redemption_version?: number;
   pause?: { status: string; recovery_status: string }
 } }[]>([])
 watch(() => [props.modelValue, props.order?.id], () => { fraudUpstream.value = []; riskError.value = '' })
@@ -669,6 +670,7 @@ const checkFraudUpstream = async (action: 'upstream_status' | 'upstream_pause' |
   riskWorking.value = true
   riskError.value = ''
   try {
+    if (action === 'upstream_pause' && !await confirmAction({ title: t('admin.orders.fraudUpstreamPause'), description: fraudUpstream.value.find(row => row.id === procurementId)?.order_no || '', variant: 'destructive' })) return
     if (action === 'upstream_refund' && !await confirmAction({ title: t('admin.orders.fraudUpstreamRefund'), description: t('admin.orders.fraudUpstreamRefundConfirm'), variant: 'destructive' })) return
     const response = await adminAPI.reviewFraudUpstream(id, action, procurementId)
     if (selectedOrder.value?.id !== id) return
@@ -873,19 +875,6 @@ watch(
             <p v-if="selectedOrder.risk_hold_status === 'rejected'" class="text-muted-foreground">
               {{ t('admin.orders.riskRejectedScope') }}
             </p>
-            <div v-if="selectedOrder.risk_hold_status === 'rejected'" class="space-y-2">
-              <div class="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" :disabled="riskWorking" @click="checkFraudUpstream('upstream_status')">{{ t('admin.orders.fraudUpstreamStatus') }}</Button>
-                <Button size="sm" variant="outline" :disabled="riskWorking" @click="checkFraudUpstream('upstream_pause')">{{ t('admin.orders.fraudUpstreamPause') }}</Button>
-              </div>
-              <div v-for="row in fraudUpstream" :key="row.id" class="flex flex-wrap items-center gap-2">
-                <span class="font-mono">{{ row.order_no }}</span>
-                <span v-if="row.error">{{ t('admin.orders.fraudUpstreamError') }}</span>
-                <span v-if="row.state?.financial_status === 'refunded' && row.state.progress_status === 'destroyed'">{{ t('admin.orders.fraudUpstreamRefunded') }}</span>
-                <span v-else>{{ row.state?.release_status }} {{ row.state?.pause?.status }} {{ row.state?.pause?.recovery_status }}</span>
-                <Button v-if="!row.error && row.state?.release_status === 'released' && row.state.financial_status === 'paid' && row.state.can_refund" size="sm" variant="destructive" :disabled="riskWorking" @click="checkFraudUpstream('upstream_refund', row.id)">{{ t('admin.orders.fraudUpstreamRefund') }}</Button>
-              </div>
-            </div>
             <ul class="list-inside list-disc font-mono text-xs">
               <li v-for="rule in selectedOrder.payment_risk_decision.hard_rules || []" :key="rule">{{ rule }}</li>
               <li v-for="(weight, rule) in selectedOrder.payment_risk_decision.signals || {}" :key="rule">{{ rule }} +{{ weight }}</li>
@@ -910,6 +899,21 @@ watch(
             </Button>
             <p v-if="riskError" role="alert" class="text-destructive">{{ riskError }}</p>
           </section>
+            <div v-if="selectedOrder.paid_at || selectedOrder.risk_hold_status === 'rejected'" class="space-y-2">
+              <div class="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" :disabled="riskWorking" @click="checkFraudUpstream('upstream_status')">{{ t('admin.orders.fraudUpstreamStatus') }}</Button>
+
+              </div>
+              <div v-for="row in fraudUpstream" :key="row.id" class="flex flex-wrap items-center gap-2">
+                <span class="font-mono">{{ row.order_no }}</span>
+                <span v-if="row.error">{{ t('admin.orders.fraudUpstreamError') }}</span>
+                <span v-if="row.state?.financial_status === 'refunded' && row.state.progress_status === 'destroyed'">{{ t('admin.orders.fraudUpstreamRefunded') }}</span>
+                <span v-else>{{ row.state?.release_status }} <template v-if="row.state?.release_generation">#{{ row.state.release_generation }} · {{ row.state.release_reason }}</template> {{ row.state?.pause?.status }} {{ row.state?.pause?.recovery_status }}</span>
+                <Button v-if="!row.error && !row.state?.pause?.status && ['occupied','awaiting_original_stop'].includes(row.state?.release_status || '')" size="sm" variant="outline" :disabled="riskWorking" @click="checkFraudUpstream('upstream_pause',row.id)">{{ t('admin.orders.fraudUpstreamPause') }}</Button>
+                <Button v-if="!row.error && row.state?.release_status === 'released' && row.state.financial_status === 'paid' && row.state.can_refund" size="sm" variant="destructive" :disabled="riskWorking" @click="checkFraudUpstream('upstream_refund', row.id)">{{ t('admin.orders.fraudUpstreamRefund') }}</Button>
+              </div>
+            </div>
+          <p v-if="riskError && !selectedOrder.payment_risk_decision" role="alert" class="text-destructive">{{ riskError }}</p>
           <div class="grid grid-cols-1 gap-4 text-sm md:grid-cols-2 [&>*]:min-w-0">
             <Card class="min-w-0 rounded-lg border-border bg-background shadow-none">
               <CardContent class="p-3">
@@ -1047,6 +1051,12 @@ watch(
                 <CardContent class="p-3">
                   <div class="text-xs text-emerald-700 dark:text-emerald-300">{{ t('admin.orders.detailWholesaleDiscount') }}</div>
                   <div class="text-emerald-700 dark:text-emerald-300 font-mono mt-1">{{ formatDiscountMoney(selectedOrder.wholesale_discount_amount, selectedOrder.currency) }}</div>
+                </CardContent>
+              </Card>
+              <Card v-if="(selectedOrder as any).need_invoice" class="min-w-0 rounded-lg border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/40 shadow-none">
+                <CardContent class="p-3">
+                  <div class="text-xs text-blue-700 dark:text-blue-300">需要开具发票 (+6%)</div>
+                  <div class="text-blue-700 dark:text-blue-300 font-mono mt-1">+{{ formatMoney((selectedOrder as any).invoice_fee_amount, selectedOrder.currency) }}</div>
                 </CardContent>
               </Card>
             </div>

@@ -91,6 +91,7 @@ type CreateOrderRequest struct {
 	AffiliateCode       string                  `json:"affiliate_code"`
 	AffiliateVisitorKey string                  `json:"affiliate_visitor_key"`
 	ManualFormData      map[string]jsonmap.JSON `json:"manual_form_data"`
+	NeedInvoice         bool                    `json:"need_invoice"`
 }
 
 // CreateGuestOrderRequest 游客订单预览请求体。
@@ -102,6 +103,7 @@ type CreateGuestOrderRequest struct {
 	AffiliateCode       string                            `json:"affiliate_code"`
 	AffiliateVisitorKey string                            `json:"affiliate_visitor_key"`
 	ManualFormData      map[string]jsonmap.JSON           `json:"manual_form_data"`
+	NeedInvoice         bool                              `json:"need_invoice"`
 	CaptchaPayload      captchahttp.CaptchaPayloadRequest `json:"captcha_payload"`
 }
 
@@ -125,6 +127,7 @@ type CreateOrderInput struct {
 	AffiliateVisitorKey string
 	ClientIP            string
 	ManualFormData      map[string]jsonmap.JSON
+	NeedInvoice         bool
 }
 
 // CreateGuestOrderInput 游客订单预览输入。
@@ -141,6 +144,7 @@ type CreateGuestOrderInput struct {
 	AffiliateVisitorKey string
 	ClientIP            string
 	ManualFormData      map[string]jsonmap.JSON
+	NeedInvoice         bool
 }
 
 // OrderPreview 订单金额预览。
@@ -151,6 +155,8 @@ type OrderPreview struct {
 	DiscountAmount          money.Amount       `json:"discount_amount"`
 	PromotionDiscountAmount money.Amount       `json:"promotion_discount_amount"`
 	WholesaleDiscountAmount money.Amount       `json:"wholesale_discount_amount"`
+	NeedInvoice             bool               `json:"need_invoice"`
+	InvoiceFeeAmount        money.Amount       `json:"invoice_fee_amount"`
 	TotalAmount             money.Amount       `json:"total_amount"`
 	Items                   []OrderPreviewItem `json:"items"`
 }
@@ -214,6 +220,7 @@ func (h *PreviewHandler) PreviewOrder(c *gin.Context) {
 		AffiliateVisitorKey: req.AffiliateVisitorKey,
 		ClientIP:            c.ClientIP(),
 		ManualFormData:      req.ManualFormData,
+		NeedInvoice:         req.NeedInvoice,
 	})
 	if err != nil {
 		respondUserOrderPreviewError(c, err)
@@ -241,6 +248,7 @@ func (h *PreviewHandler) PreviewGuestOrder(c *gin.Context) {
 		AffiliateVisitorKey: req.AffiliateVisitorKey,
 		ClientIP:            c.ClientIP(),
 		ManualFormData:      req.ManualFormData,
+		NeedInvoice:         req.NeedInvoice,
 	})
 	if err != nil {
 		respondGuestOrderPreviewError(c, err)

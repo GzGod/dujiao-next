@@ -149,6 +149,7 @@ type CreateOrderInput struct {
 	AffiliateVisitorKey string
 	ClientIP            string
 	ManualFormData      map[string]jsonmap.JSON
+	NeedInvoice         bool // 是否需要开具发票（+6%）
 	SkipRiskControl     bool // 完全跳过风控（下游订单）
 	SkipIPRiskControl   bool // 跳过 IP 维度风控（渠道/Bot 订单）
 }
@@ -167,6 +168,7 @@ type CreateGuestOrderInput struct {
 	AffiliateVisitorKey string
 	ClientIP            string
 	ManualFormData      map[string]jsonmap.JSON
+	NeedInvoice         bool // 是否需要开具发票（+6%）
 }
 
 // CreateOrderItem 创建订单项输入
@@ -244,6 +246,7 @@ func (s *OrderService) CreateOrder(input CreateOrderInput) (*orderdomain.Order, 
 		AffiliateVisitorKey: input.AffiliateVisitorKey,
 		ClientIP:            input.ClientIP,
 		ManualFormData:      input.ManualFormData,
+		NeedInvoice:         input.NeedInvoice,
 		SkipRiskControl:     input.SkipRiskControl,
 		SkipIPRiskControl:   input.SkipIPRiskControl,
 	})
@@ -275,6 +278,7 @@ func (s *OrderService) CreateGuestOrder(input CreateGuestOrderInput) (*orderdoma
 		RiskDeviceHash:      input.RiskDeviceHash,
 		RiskUserAgent:       input.RiskUserAgent,
 		ManualFormData:      input.ManualFormData,
+		NeedInvoice:         input.NeedInvoice,
 	})
 }
 
@@ -296,6 +300,7 @@ type orderCreateParams struct {
 	RiskCheckResult          orderriskcontract.CheckResult
 	IsGuest                  bool
 	ManualFormData           map[string]jsonmap.JSON
+	NeedInvoice              bool
 	SkipManualFormCheck      bool
 	SkipRiskControl          bool
 	SkipIPRiskControl        bool
@@ -309,6 +314,8 @@ type OrderPreview struct {
 	DiscountAmount          money.Amount       `json:"discount_amount"`
 	PromotionDiscountAmount money.Amount       `json:"promotion_discount_amount"`
 	WholesaleDiscountAmount money.Amount       `json:"wholesale_discount_amount"`
+	NeedInvoice             bool               `json:"need_invoice"`
+	InvoiceFeeAmount        money.Amount       `json:"invoice_fee_amount"`
 	TotalAmount             money.Amount       `json:"total_amount"`
 	Items                   []OrderPreviewItem `json:"items"`
 }
@@ -340,11 +347,23 @@ type orderBuildResult struct {
 	PromotionDiscountAmount decimal.Decimal
 	WholesaleDiscountAmount decimal.Decimal
 	DiscountAmount          decimal.Decimal
+	InvoiceFeeAmount        decimal.Decimal
 	TotalAmount             decimal.Decimal
 	Currency                string
 	OrderPromotionID        *uint
 	MemberLevelID           *uint
 	AppliedCoupon           *coupondomain.Coupon
+}
+
+var invoiceFeeRate = decimal.NewFromFloat(0.06)
+
+func applyInvoiceFee(result *orderBuildResult, needInvoice bool) {
+	if result == nil || !needInvoice || !result.TotalAmount.IsPositive() {
+		return
+	}
+	fee := result.TotalAmount.Mul(invoiceFeeRate).Round(2)
+	result.InvoiceFeeAmount = fee
+	result.TotalAmount = result.TotalAmount.Add(fee).Round(2)
 }
 
 // PreviewOrder 用户订单金额预览
@@ -361,6 +380,7 @@ func (s *OrderService) PreviewOrder(input CreateOrderInput) (*OrderPreview, erro
 		AffiliateVisitorKey: input.AffiliateVisitorKey,
 		ClientIP:            input.ClientIP,
 		ManualFormData:      input.ManualFormData,
+		NeedInvoice:         input.NeedInvoice,
 		SkipManualFormCheck: true,
 	}
 	if err := s.checkOrderRisk(&params, false); err != nil {
@@ -383,6 +403,7 @@ func (s *OrderService) PreviewGuestOrder(input CreateGuestOrderInput) (*OrderPre
 		ClientIP:            input.ClientIP,
 		IsGuest:             true,
 		ManualFormData:      input.ManualFormData,
+		NeedInvoice:         input.NeedInvoice,
 		SkipManualFormCheck: true,
 	}
 	if err := s.checkOrderRisk(&params, false); err != nil {
@@ -403,6 +424,7 @@ func (s *OrderService) previewOrder(input orderCreateParams) (*OrderPreview, err
 	} else if isResellerOrderContext(input.Tenant) {
 		return nil, ErrResellerProductNotListed
 	}
+	applyInvoiceFee(result, input.NeedInvoice)
 	items := make([]OrderPreviewItem, 0, len(result.Plans))
 	for _, plan := range result.Plans {
 		item := plan.Item
@@ -431,6 +453,8 @@ func (s *OrderService) previewOrder(input orderCreateParams) (*OrderPreview, err
 		DiscountAmount:          money.FromDecimal(result.DiscountAmount),
 		PromotionDiscountAmount: money.FromDecimal(result.PromotionDiscountAmount),
 		WholesaleDiscountAmount: money.FromDecimal(result.WholesaleDiscountAmount),
+		NeedInvoice:             input.NeedInvoice,
+		InvoiceFeeAmount:        money.FromDecimal(result.InvoiceFeeAmount),
 		TotalAmount:             money.FromDecimal(result.TotalAmount),
 		Items:                   items,
 	}, nil
@@ -458,6 +482,7 @@ func (s *OrderService) createOrder(input orderCreateParams) (*orderdomain.Order,
 	} else if isResellerOrderContext(input.Tenant) {
 		return nil, ErrResellerProductNotListed
 	}
+	applyInvoiceFee(result, input.NeedInvoice)
 
 	// 仅允许钱包余额支付时，在创建订单（锁库存）前预校验余额是否充足
 	if s.settingService != nil && s.settingService.GetWalletOnlyPayment() {
@@ -526,6 +551,8 @@ func (s *OrderService) createOrder(input orderCreateParams) (*orderdomain.Order,
 		DiscountAmount:          money.FromDecimal(result.DiscountAmount),
 		PromotionDiscountAmount: money.FromDecimal(result.PromotionDiscountAmount),
 		WholesaleDiscountAmount: money.FromDecimal(result.WholesaleDiscountAmount),
+		NeedInvoice:             input.NeedInvoice,
+		InvoiceFeeAmount:        money.FromDecimal(result.InvoiceFeeAmount),
 		TotalAmount:             money.FromDecimal(result.TotalAmount),
 		WalletPaidAmount:        money.FromDecimal(decimal.Zero),
 		OnlinePaidAmount:        money.FromDecimal(result.TotalAmount),

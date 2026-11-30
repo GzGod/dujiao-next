@@ -66,6 +66,7 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
   const agreementAccepted = ref(false)
   const couponCode = ref('')
   const normalizedCouponCode = computed(() => couponCode.value.trim())
+  const needInvoice = ref(false)
   const submitting = ref(false)
   const error = ref('')
   const preview = ref<any>(null)
@@ -97,6 +98,13 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
       }
       return true
     })
+    if (needInvoice.value) {
+      filtered = filtered.filter((channel: any) => {
+        const channelType = String(channel?.channel_type || '').toLowerCase()
+        const providerType = String(channel?.provider_type || '').toLowerCase()
+        return channelType === 'alipay' || providerType === 'alipay'
+      })
+    }
     // 按购物车中商品允许的支付渠道交集过滤
     const items = cartItems.value
     if (items.length > 0) {
@@ -238,6 +246,7 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
   const previewCoupon = computed(() => preview.value?.discount_amount ?? '0')
   const previewPromotion = computed(() => preview.value?.promotion_discount_amount ?? '0')
   const previewWholesale = computed(() => preview.value?.wholesale_discount_amount ?? '0')
+  const previewInvoiceFee = computed(() => preview.value?.invoice_fee_amount ?? '0')
   const previewMemberDiscount = computed(() => preview.value?.member_discount_amount ?? '0')
   const previewTotal = computed(() => preview.value?.total_amount ?? totalAmount.value)
   const checkoutItemCurrency = computed(() => previewCurrency.value)
@@ -660,6 +669,7 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
 
   const buildOrderPayload = () => ({
     coupon_code: normalizedCouponCode.value || undefined,
+    need_invoice: needInvoice.value || undefined,
     affiliate_code: getAffiliateCode() || undefined,
     affiliate_visitor_key: getAffiliateVisitorKey() || undefined,
     items: buildItemsPayload(),
@@ -885,7 +895,7 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
   }
 
   watch(
-    () => [cartItems.value, manualFormFingerprint.value, normalizedCouponCode.value, checkoutMode.value, guestEmail.value, guestPassword.value, userAuthStore.isAuthenticated],
+    () => [cartItems.value, manualFormFingerprint.value, normalizedCouponCode.value, needInvoice.value, checkoutMode.value, guestEmail.value, guestPassword.value, userAuthStore.isAuthenticated],
     () => {
       debouncedLoadPreview()
     },
@@ -1152,6 +1162,7 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
     manualFieldError,
     // coupon
     couponCode,
+    needInvoice,
     isResellerTenant,
     // mode select / guest
     checkoutMode,
@@ -1172,6 +1183,7 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
     previewCoupon,
     previewPromotion,
     previewWholesale,
+    previewInvoiceFee,
     previewMemberDiscount,
     previewTotal,
     previewLoading,

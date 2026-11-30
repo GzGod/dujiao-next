@@ -381,6 +381,7 @@ func (a orderCreateAdapter) CreateOrder(input ordertransport.CreateOrderInput) (
 		AffiliateVisitorKey: input.AffiliateVisitorKey,
 		ClientIP:            input.ClientIP,
 		ManualFormData:      input.ManualFormData,
+		NeedInvoice:         input.NeedInvoice,
 	})
 	return order, mapOrderTransportError(err)
 }
@@ -399,6 +400,7 @@ func (a orderCreateAdapter) CreateGuestOrder(input ordertransport.CreateGuestOrd
 		AffiliateVisitorKey: input.AffiliateVisitorKey,
 		ClientIP:            input.ClientIP,
 		ManualFormData:      input.ManualFormData,
+		NeedInvoice:         input.NeedInvoice,
 	})
 	return order, mapOrderTransportError(err)
 }
@@ -456,6 +458,7 @@ func (a orderPreviewAdapter) PreviewOrder(input ordertransport.CreateOrderInput)
 		AffiliateVisitorKey: input.AffiliateVisitorKey,
 		ClientIP:            input.ClientIP,
 		ManualFormData:      input.ManualFormData,
+		NeedInvoice:         input.NeedInvoice,
 	})
 	if err != nil {
 		return nil, mapOrderTransportError(err)
@@ -475,6 +478,7 @@ func (a orderPreviewAdapter) PreviewGuestOrder(input ordertransport.CreateGuestO
 		AffiliateVisitorKey: input.AffiliateVisitorKey,
 		ClientIP:            input.ClientIP,
 		ManualFormData:      input.ManualFormData,
+		NeedInvoice:         input.NeedInvoice,
 	})
 	if err != nil {
 		return nil, mapOrderTransportError(err)
@@ -526,6 +530,8 @@ func mapOrderPreview(preview *orderapp.OrderPreview) *ordertransport.OrderPrevie
 		DiscountAmount:          preview.DiscountAmount,
 		PromotionDiscountAmount: preview.PromotionDiscountAmount,
 		WholesaleDiscountAmount: preview.WholesaleDiscountAmount,
+		NeedInvoice:             preview.NeedInvoice,
+		InvoiceFeeAmount:        preview.InvoiceFeeAmount,
 		TotalAmount:             preview.TotalAmount,
 		Items:                   items,
 	}

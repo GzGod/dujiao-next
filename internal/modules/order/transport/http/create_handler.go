@@ -64,6 +64,7 @@ type CreateOrderAndPayRequest struct {
 	AffiliateCode       string                  `json:"affiliate_code"`
 	AffiliateVisitorKey string                  `json:"affiliate_visitor_key"`
 	ManualFormData      map[string]jsonmap.JSON `json:"manual_form_data"`
+	NeedInvoice         bool                    `json:"need_invoice"`
 	ChannelID           uint                    `json:"channel_id"`
 	UseBalance          bool                    `json:"use_balance"`
 }
@@ -77,6 +78,7 @@ type CreateGuestOrderAndPayRequest struct {
 	AffiliateCode       string                            `json:"affiliate_code"`
 	AffiliateVisitorKey string                            `json:"affiliate_visitor_key"`
 	ManualFormData      map[string]jsonmap.JSON           `json:"manual_form_data"`
+	NeedInvoice         bool                              `json:"need_invoice"`
 	CaptchaPayload      captchahttp.CaptchaPayloadRequest `json:"captcha_payload"`
 	ChannelID           uint                              `json:"channel_id"`
 }
@@ -120,6 +122,7 @@ func (h *CreateHandler) CreateOrder(c *gin.Context) {
 		AffiliateVisitorKey: req.AffiliateVisitorKey,
 		ClientIP:            c.ClientIP(),
 		ManualFormData:      req.ManualFormData,
+		NeedInvoice:         req.NeedInvoice,
 	})
 	if err != nil {
 		respondUserOrderCreateError(c, err)
@@ -155,6 +158,7 @@ func (h *CreateHandler) CreateGuestOrder(c *gin.Context) {
 		AffiliateVisitorKey: req.AffiliateVisitorKey,
 		ClientIP:            c.ClientIP(),
 		ManualFormData:      req.ManualFormData,
+		NeedInvoice:         req.NeedInvoice,
 	})
 	if err != nil {
 		respondGuestOrderCreateError(c, err)
@@ -189,6 +193,7 @@ func (h *CreateHandler) CreateOrderAndPay(c *gin.Context) {
 		AffiliateVisitorKey: req.AffiliateVisitorKey,
 		ClientIP:            c.ClientIP(),
 		ManualFormData:      req.ManualFormData,
+		NeedInvoice:         req.NeedInvoice,
 	})
 	if err != nil {
 		respondUserOrderCreateError(c, err)
@@ -233,6 +238,7 @@ func (h *CreateHandler) CreateGuestOrderAndPay(c *gin.Context) {
 		AffiliateVisitorKey: req.AffiliateVisitorKey,
 		ClientIP:            c.ClientIP(),
 		ManualFormData:      req.ManualFormData,
+		NeedInvoice:         req.NeedInvoice,
 	})
 	if err != nil {
 		respondGuestOrderCreateError(c, err)
