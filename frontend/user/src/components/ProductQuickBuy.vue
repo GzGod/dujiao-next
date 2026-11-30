@@ -311,7 +311,8 @@
               {{ purchaseWarning }}
             </p>
             </div>
-            <XgaiCheckout v-show="!loginVisible" @login="loginVisible = true" v-if="inlineCheckout && canPurchase && !requiresLogin && buyNowStore.hasItem" embedded @busy="checkoutBusy = $event" @payment="paymentCreated = $event">
+            <GptUpgradePanel v-if="isGptUpgrade" v-show="!loginVisible" @login="loginVisible = true" />
+            <XgaiCheckout v-show="!loginVisible" @login="loginVisible = true" v-else-if="inlineCheckout && canPurchase && !requiresLogin && buyNowStore.hasItem" embedded @busy="checkoutBusy = $event" @payment="paymentCreated = $event">
               <template #quantity>
             <!-- Quantity -->
             <div v-if="inlineCheckout" class="mb-4 flex items-center gap-3" :class="{ 'quick-buy-checkout__quantity': inlineCheckout }">
@@ -348,14 +349,14 @@
 
               </template>
             </XgaiCheckout>
-            <div v-if="inlineCheckout && loginVisible" class="quick-buy-checkout__login">
+            <div v-if="(inlineCheckout || isGptUpgrade) && loginVisible" class="quick-buy-checkout__login">
               <button type="button" class="x-link" @click="loginVisible = false">← {{ t('checkout.title') }}</button>
               <XgaiLogin embedded @success="loginVisible = false" />
             </div>
           </div>
 
           <!-- Actions (sticky bottom) -->
-          <div v-if="(!inlineCheckout || requiresLogin || !canPurchase)" class="shrink-0 px-4 md:px-5 pt-3 pb-3 md:pb-5 border-t theme-safe-bottom">
+          <div v-if="!isGptUpgrade && (!inlineCheckout || requiresLogin || !canPurchase)" class="shrink-0 px-4 md:px-5 pt-3 pb-3 md:pb-5 border-t theme-safe-bottom">
             <Button
               v-if="requiresLogin"
               class="w-full py-3 h-auto min-h-[44px] rounded-xl text-sm font-semibold"
@@ -418,6 +419,7 @@ import { X, Image as ImageIcon, Tag, Minus, Plus, ShoppingCart } from 'lucide-vu
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import XgaiCheckout from '../templates/xgai/Checkout.vue'
+import GptUpgradePanel from './product/GptUpgradePanel.vue'
 import XgaiLogin from '../templates/xgai/auth/Login.vue'
 import { getProductGuide, productGuideLabels } from '../utils/productGuide'
 import { processHtmlForDisplay } from '../utils/content'
@@ -513,6 +515,13 @@ const returnToCard = (element: Element, done: () => void) => animateCardWindow(e
 
 const loginVisible = ref(false)
 const checkoutBusy = ref(false)
+const isGptUpgrade = computed(() => {
+  const p = product.value
+  if (!p) return false
+  if (p.slug === 'gpt-plan-upgrade') return true
+  const t = typeof p.title === 'object' ? JSON.stringify(p.title) : String(p.title || '')
+  return t.includes('套餐升级')
+})
 const paymentCreated = ref(false)
 const hasCreatedOrder = ref(false)
 watch(paymentCreated, value => { if (value) hasCreatedOrder.value = true })

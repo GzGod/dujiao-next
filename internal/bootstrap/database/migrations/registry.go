@@ -1,6 +1,7 @@
 package migrations
 
 import (
+	"github.com/dujiao-next/internal/bootstrap/gptupgrade"
 	"github.com/dujiao-next/internal/bootstrap/herosms"
 	"github.com/dujiao-next/internal/constants"
 	affiliatedomain "github.com/dujiao-next/internal/modules/affiliate/domain"
@@ -98,6 +99,8 @@ func AutoMigrate() error {
 		&procurementdomain.ReleaseBatch{},
 		&procurementdomain.RedemptionAlias{},
 		&herosms.Activation{},
+		&gptupgrade.UpgradeQuote{},
+		&gptupgrade.UpgradeOrder{},
 		&downstreamcallbackdomain.OrderRef{},
 		&reconciliationdomain.Job{},
 		&reconciliationdomain.Item{},

@@ -10,6 +10,7 @@ import (
 	"github.com/dujiao-next/internal/app/httpserver/middleware"
 	affiliatebootstrap "github.com/dujiao-next/internal/bootstrap/affiliate"
 	fulfillmentwiring "github.com/dujiao-next/internal/bootstrap/fulfillment"
+	"github.com/dujiao-next/internal/bootstrap/gptupgrade"
 	"github.com/dujiao-next/internal/bootstrap/herosms"
 	upstreamwiring "github.com/dujiao-next/internal/bootstrap/upstreamapi"
 	"github.com/dujiao-next/internal/config"
@@ -208,6 +209,8 @@ func registerStorefrontRoutes(
 	{
 		userauthtransport.RegisterUserProfileRoutes(user, userProfileHandler)
 		herosms.RegisterUserRoutes(user, c)
+	gptupgrade.RegisterUserRoutes(user, c)
+	gptupgrade.RegisterPublicRoutes(v1, c)
 		auditlogtransport.RegisterUserRoutes(user, userAuditLogHandler)
 		userauthtransport.RegisterUserPasswordRoutes(user, userPasswordHandler)
 		userauthtransport.RegisterUserTelegramRoutes(user, userTelegramHandler)
