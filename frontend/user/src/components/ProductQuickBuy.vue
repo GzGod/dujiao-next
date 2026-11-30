@@ -172,6 +172,27 @@
               </Button>
             </div>
 
+            <!-- Wholesale price tiers (placed right under price for immediate visibility) -->
+            <div v-if="selectedSkuWholesaleRules.length" class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 dark:border-emerald-800/50 dark:bg-emerald-950/20">
+              <div class="mb-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                {{ t('products.wholesaleRulesTitle') }}
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="tier in selectedSkuWholesaleRules"
+                  :key="`${tier.sku_id || tier.sku_code || 'all'}-${tier.min_quantity}`"
+                  type="button"
+                  class="cursor-pointer transition-opacity hover:opacity-85 disabled:cursor-default"
+                  :disabled="paymentCreated || checkoutBusy"
+                  @click="quantity = Math.max(effectiveMin, Number(tier.min_quantity) || 1)"
+                >
+                  <Badge variant="success" size="xs" class="rounded-full">
+                    {{ formatWholesaleTier(tier) }}
+                  </Badge>
+                </button>
+              </div>
+            </div>
+
             <!-- Quantity -->
             <div v-if="!inlineCheckout" class="mb-4 flex items-center gap-3" :class="{ 'quick-buy-checkout__quantity': inlineCheckout }">
               <span class="text-xs font-medium text-muted-foreground">{{ t('quickBuy.quantity') }}</span>
@@ -222,17 +243,6 @@
             </section>
 
             <!-- Promotion rules -->
-            <div v-if="selectedSkuWholesaleRules.length" class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 dark:border-emerald-800/50 dark:bg-emerald-950/20">
-              <div class="mb-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                {{ t('products.wholesaleRulesTitle') }}
-              </div>
-              <div class="flex flex-wrap gap-1">
-                <Badge v-for="tier in selectedSkuWholesaleRules" :key="`${tier.sku_id || tier.sku_code || 'all'}-${tier.min_quantity}`" variant="success" size="xs" class="rounded-full">
-                  {{ formatWholesaleTier(tier) }}
-                </Badge>
-              </div>
-            </div>
-
             <div v-if="hasPromotionRules(product)" class="mb-4 rounded-lg border border-orange-200 dark:border-orange-800/50 bg-orange-50/50 dark:bg-orange-950/20 px-3 py-2">
               <div class="flex items-center gap-1 mb-1">
                 <Tag class="w-3.5 h-3.5 text-orange-500 dark:text-orange-400 shrink-0" />
