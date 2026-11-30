@@ -3,7 +3,7 @@ import AgentManagementOverview from '@/components/admin/AgentManagementOverview.
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { adminAPI } from '@/api/admin'
 import type { AdminResellerProfile } from '@/api/types'
 import {
