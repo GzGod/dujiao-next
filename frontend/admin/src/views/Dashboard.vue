@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import { Button } from '@/components/ui/button'
@@ -374,13 +375,86 @@ const channelLabel = (item: DashboardChannelRanking) => {
   return `${item.provider_type || '-'} / ${item.channel_type || '-'}`
 }
 
+const router = useRouter()
+const todoCounts = reactive({
+  fulfilling: 0,
+  riskPending: 0,
+  resellerPending: 0,
+  withdrawPending: 0,
+})
+
+const loadTodoCounts = async () => {
+  const [fRes, rRes, aRes, wRes] = await Promise.allSettled([
+    adminAPI.getOrders({ status: 'fulfilling', page: 1, page_size: 1 }),
+    adminAPI.getOrders({ risk_hold_status: 'pending_review', page: 1, page_size: 1 }),
+    adminAPI.getResellerProfiles({ status: 'pending', page: 1, page_size: 1 } as any),
+    adminAPI.getResellerWithdraws({ status: 'pending', page: 1, page_size: 1 } as any),
+  ])
+  if (fRes.status === 'fulfilled') todoCounts.fulfilling = Number(fRes.value.data?.pagination?.total || 0)
+  if (rRes.status === 'fulfilled') todoCounts.riskPending = Number(rRes.value.data?.pagination?.total || 0)
+  if (aRes.status === 'fulfilled') todoCounts.resellerPending = Number(aRes.value.data?.pagination?.total || 0)
+  if (wRes.status === 'fulfilled') todoCounts.withdrawPending = Number(wRes.value.data?.pagination?.total || 0)
+}
+
 onMounted(() => {
   loadDashboard()
+  void loadTodoCounts()
 })
 </script>
 
 <template>
   <div class="space-y-6">
+    <!-- 今日待办中心 -->
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <button
+        type="button"
+        class="flex items-center justify-between rounded-xl border px-4 py-3 text-left transition hover:shadow-sm"
+        :class="todoCounts.fulfilling > 0 ? 'border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30' : 'border-border bg-card'"
+        @click="router.push('/orders?status=fulfilling')"
+      >
+        <div>
+          <div class="text-xs text-muted-foreground">待人工 / 处理中订单</div>
+          <div class="mt-1 font-mono text-2xl font-bold" :class="todoCounts.fulfilling > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground'">{{ todoCounts.fulfilling }}</div>
+        </div>
+        <span class="text-xs text-muted-foreground">去处理 →</span>
+      </button>
+      <button
+        type="button"
+        class="flex items-center justify-between rounded-xl border px-4 py-3 text-left transition hover:shadow-sm"
+        :class="todoCounts.riskPending > 0 ? 'border-red-300 bg-red-50/70 dark:border-red-800 dark:bg-red-950/30' : 'border-border bg-card'"
+        @click="router.push('/orders?risk_hold_status=pending_review')"
+      >
+        <div>
+          <div class="text-xs text-muted-foreground">风控待核验</div>
+          <div class="mt-1 font-mono text-2xl font-bold" :class="todoCounts.riskPending > 0 ? 'text-red-600 dark:text-red-400' : 'text-foreground'">{{ todoCounts.riskPending }}</div>
+        </div>
+        <span class="text-xs text-muted-foreground">去核验 →</span>
+      </button>
+      <button
+        type="button"
+        class="flex items-center justify-between rounded-xl border px-4 py-3 text-left transition hover:shadow-sm"
+        :class="todoCounts.resellerPending > 0 ? 'border-violet-300 bg-violet-50/70 dark:border-violet-800 dark:bg-violet-950/30' : 'border-border bg-card'"
+        @click="router.push('/reseller-profiles')"
+      >
+        <div>
+          <div class="text-xs text-muted-foreground">分站 / 代理待审批</div>
+          <div class="mt-1 font-mono text-2xl font-bold" :class="todoCounts.resellerPending > 0 ? 'text-violet-600 dark:text-violet-400' : 'text-foreground'">{{ todoCounts.resellerPending }}</div>
+        </div>
+        <span class="text-xs text-muted-foreground">去审批 →</span>
+      </button>
+      <button
+        type="button"
+        class="flex items-center justify-between rounded-xl border px-4 py-3 text-left transition hover:shadow-sm"
+        :class="todoCounts.withdrawPending > 0 ? 'border-blue-300 bg-blue-50/70 dark:border-blue-800 dark:bg-blue-950/30' : 'border-border bg-card'"
+        @click="router.push('/reseller-withdraws')"
+      >
+        <div>
+          <div class="text-xs text-muted-foreground">分销提现待审核</div>
+          <div class="mt-1 font-mono text-2xl font-bold" :class="todoCounts.withdrawPending > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-foreground'">{{ todoCounts.withdrawPending }}</div>
+        </div>
+        <span class="text-xs text-muted-foreground">去审核 →</span>
+      </button>
+    </div>
     <div class="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">{{ t('admin.dashboard.title') }}</h1>

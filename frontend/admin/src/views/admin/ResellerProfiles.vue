@@ -290,6 +290,18 @@ onMounted(() => {
 
 <template>
   <div class="space-y-6">
+    <!-- 分站 / 代理一站式快捷导航 -->
+    <div class="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2.5 text-xs">
+      <span class="mr-1 text-muted-foreground">分站中心：</span>
+      <RouterLink to="/reseller-profiles" class="rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground">分销商列表</RouterLink>
+      <RouterLink to="/reseller-operations" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">运营概览</RouterLink>
+      <RouterLink to="/reseller-domains" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">域名管理</RouterLink>
+      <RouterLink to="/reseller-site-configs" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">站点配置</RouterLink>
+      <RouterLink to="/reseller-product-settings" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">商品加价</RouterLink>
+      <RouterLink to="/reseller-ledger-entries" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">账本流水</RouterLink>
+      <RouterLink to="/reseller-withdraws" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">提现审核</RouterLink>
+      <RouterLink to="/api-credentials" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">API 代理审批</RouterLink>
+    </div>
     <AgentManagementOverview :refresh-token="overviewVersion" />
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <h1 class="text-2xl font-semibold">{{ t('resellerWorkspace.listTitle') }}</h1>
@@ -353,6 +365,11 @@ onMounted(() => {
               <a :href="profileDetailLink(item.id)" class="font-semibold text-foreground hover:text-primary">{{item.site_name || t('resellerWorkspace.unnamedSite',{id:item.id})}}</a>
               <div class="mt-2 text-sm">{{item.user?.display_name || '—'}}</div>
               <div class="mt-1 max-w-[230px] break-all text-xs text-muted-foreground">{{item.user?.email}}</div>
+              <div class="mt-2 max-w-prose text-sm">
+                <div class="text-xs text-muted-foreground">{{ t('admin.resellerProfileDetail.profile.applyReason') }}</div>
+                <p class="whitespace-pre-wrap break-words">{{ item.apply_reason?.trim() || '—' }}</p>
+              </div>
+              <div v-if="item.apply_domain" class="mt-1 break-all font-mono text-xs">{{ item.apply_domain }}</div>
               <a :href="userDetailLink(item.user_id)" class="mt-1 inline-block text-xs text-primary">{{t('resellerWorkspace.ownerId',{id:item.user_id})}}</a>
             </TableCell>
             <TableCell class="px-4 py-4 align-top">
@@ -464,6 +481,10 @@ onMounted(() => {
           <DialogTitle>{{ t('admin.resellerProfiles.actions.approveDialogTitle', { id: selectedProfile?.id || '-' }) }}</DialogTitle>
         </DialogHeader>
         <div class="space-y-4">
+          <div class="mt-2 max-w-prose text-sm">
+            <div class="text-xs text-muted-foreground">{{ t('admin.resellerProfileDetail.profile.applyReason') }}</div>
+            <p class="whitespace-pre-wrap break-words">{{ selectedProfile?.apply_reason?.trim() || '—' }}</p>
+          </div>
           <div class="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm leading-7">{{t('agentManagement.sitePolicy')}}</div>
           <div class="flex justify-end gap-2">
             <Button variant="outline" @click="showApproveDialog = false">{{ t('admin.common.cancel') }}</Button>

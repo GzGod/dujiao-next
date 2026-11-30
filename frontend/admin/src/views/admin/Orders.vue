@@ -33,6 +33,7 @@ const auth = useAdminAuthStore()
 const riskFilter = ref<"all" | "pending_review" | "shadow" | "evaluated" | "released" | "rejected">("all")
 const sourceFilter = ref<'all' | 'main' | 'reseller'>('all')
 const invoiceOnly = ref(false)
+const showMoreFilters = ref(false)
 const evidenceOpen = ref(false)
 const evidenceOrderNo = ref('')
 const view = ref<'orders' | 'issued'>('orders')
@@ -383,17 +384,43 @@ watch(
             <SelectItem value="shadow">{{ t('admin.orders.riskShadowMatches') }}</SelectItem>
           </SelectContent>
         </Select>
-        <div class="w-full md:w-32">
-          <Input v-model="filters.userId" :placeholder="t('admin.orders.filterUserId')" @update:modelValue="debouncedSearch" />
-        </div>
-        <div class="w-full md:w-56">
-          <Input v-model="filters.userKeyword" :placeholder="t('admin.orders.filterUserKeyword')" @update:modelValue="debouncedSearch" />
-        </div>
-        <div class="w-full md:w-48">
+        <div class="w-full md:w-52">
           <Input v-model="filters.orderNo" :placeholder="t('admin.orders.filterOrderNo')" @update:modelValue="debouncedSearch" />
         </div>
         <div class="w-full md:w-48">
           <Input v-model="filters.guestEmail" :placeholder="t('admin.orders.filterGuestEmail')" @update:modelValue="debouncedSearch" />
+        </div>
+        <div class="w-full md:w-40">
+          <Select v-model="filters.status" @update:modelValue="handleSearch">
+            <SelectTrigger class="h-9 w-full">
+              <SelectValue :placeholder="t('admin.orders.filterStatusAll')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">{{ t('admin.orders.filterStatusAll') }}</SelectItem>
+              <SelectItem value="pending_payment">{{ t('order.status.pending_payment') }}</SelectItem>
+              <SelectItem value="paid">{{ t('order.status.paid') }}</SelectItem>
+              <SelectItem value="fulfilling">{{ t('order.status.fulfilling') }}</SelectItem>
+              <SelectItem value="partially_delivered">{{ t('order.status.partially_delivered') }}</SelectItem>
+              <SelectItem value="partially_refunded">{{ t('order.status.partially_refunded') }}</SelectItem>
+              <SelectItem value="delivered">{{ t('order.status.delivered') }}</SelectItem>
+              <SelectItem value="completed">{{ t('order.status.completed') }}</SelectItem>
+              <SelectItem value="canceled">{{ t('order.status.canceled') }}</SelectItem>
+              <SelectItem value="refunded">{{ t('order.status.refunded') }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <Button size="sm" variant="outline" class="w-full sm:w-auto" @click="showMoreFilters = !showMoreFilters">
+          {{ showMoreFilters ? '收起筛选' : '更多筛选' }}
+        </Button>
+        <div class="hidden flex-1 sm:block"></div>
+        <Button size="sm" class="w-full sm:w-auto" :disabled="refreshing" @click="refresh">{{ t('admin.common.refresh') }}</Button>
+      </div>
+      <div v-if="showMoreFilters" class="mt-3 flex flex-wrap items-center gap-3 border-t border-border/60 pt-3">
+        <div class="w-full md:w-32">
+          <Input v-model="filters.userId" :placeholder="t('admin.orders.filterUserId')" @update:modelValue="debouncedSearch" />
+        </div>
+        <div class="w-full md:w-52">
+          <Input v-model="filters.userKeyword" :placeholder="t('admin.orders.filterUserKeyword')" @update:modelValue="debouncedSearch" />
         </div>
         <div class="w-full md:w-48">
           <Input v-model="filters.productKeyword" :placeholder="t('admin.orders.filterProductKeyword')" @update:modelValue="debouncedSearch" />
@@ -416,25 +443,6 @@ watch(
             @update:modelValue="handleSearch"
           />
         </div>
-        <div class="w-full md:w-40">
-          <Select v-model="filters.status" @update:modelValue="handleSearch">
-            <SelectTrigger class="h-9 w-full">
-              <SelectValue :placeholder="t('admin.orders.filterStatusAll')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">{{ t('admin.orders.filterStatusAll') }}</SelectItem>
-              <SelectItem value="pending_payment">{{ t('order.status.pending_payment') }}</SelectItem>
-              <SelectItem value="paid">{{ t('order.status.paid') }}</SelectItem>
-              <SelectItem value="fulfilling">{{ t('order.status.fulfilling') }}</SelectItem>
-              <SelectItem value="partially_delivered">{{ t('order.status.partially_delivered') }}</SelectItem>
-              <SelectItem value="partially_refunded">{{ t('order.status.partially_refunded') }}</SelectItem>
-              <SelectItem value="delivered">{{ t('order.status.delivered') }}</SelectItem>
-              <SelectItem value="completed">{{ t('order.status.completed') }}</SelectItem>
-              <SelectItem value="canceled">{{ t('order.status.canceled') }}</SelectItem>
-              <SelectItem value="refunded">{{ t('order.status.refunded') }}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
         <div class="w-full md:w-48">
           <Select v-model="filters.sortBy" @update:modelValue="handleSearch">
             <SelectTrigger class="h-9 w-full">
@@ -451,8 +459,6 @@ watch(
             </SelectContent>
           </Select>
         </div>
-        <div class="hidden flex-1 sm:block"></div>
-        <Button size="sm" class="w-full sm:w-auto" :disabled="refreshing" @click="refresh">{{ t('admin.common.refresh') }}</Button>
       </div>
     </div>
 

@@ -79,19 +79,20 @@ const SIDEBAR_COLLAPSED_STORAGE_KEY = 'admin_sidebar_collapsed'
 const SIDEBAR_AUTO_COLLAPSE_WIDTH = 1280 // xl breakpoint
 
 const readExpandedGroups = () => {
+  const defaults: Record<string, boolean> = { daily_ops: true }
   if (typeof window === 'undefined') {
-    return {}
+    return defaults
   }
   const raw = localStorage.getItem(NAV_GROUP_EXPANDED_STORAGE_KEY)
   if (!raw) {
-    return {}
+    return defaults
   }
   try {
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') {
-      return {}
+      return defaults
     }
-    const result: Record<string, boolean> = {}
+    const result: Record<string, boolean> = { ...defaults }
     Object.entries(parsed).forEach(([key, value]) => {
       if (typeof value === 'boolean') {
         result[key] = value
@@ -99,7 +100,7 @@ const readExpandedGroups = () => {
     })
     return result
   } catch {
-    return {}
+    return defaults
   }
 }
 
@@ -126,6 +127,49 @@ watch(() => route.path, () => {
 
 const navGroups = computed<NavGroup[]>(() => {
   const groups: NavGroup[] = [
+    {
+      id: 'daily_ops',
+      label: '日常运营（高频）',
+      icon: LayoutDashboard,
+      items: [
+        {
+          label: t('admin.navItems.orderList'),
+          to: '/orders',
+          icon: Package,
+          permission: 'GET:/admin/orders',
+        },
+        {
+          label: t('admin.navItems.orderRiskControl'),
+          to: '/order-risk-control',
+          icon: ShieldCheck,
+          permission: 'GET:/admin/settings',
+        },
+        {
+          label: t('admin.navItems.productList'),
+          to: '/products',
+          icon: Boxes,
+          permission: 'GET:/admin/products',
+        },
+        {
+          label: t('agentManagement.sites'),
+          to: '/reseller-profiles',
+          icon: Users,
+          permission: 'GET:/admin/reseller-profiles',
+        },
+        {
+          label: t('admin.navItems.procurementOrders'),
+          to: '/procurement-orders',
+          icon: Package,
+          permission: 'GET:/admin/procurement-orders',
+        },
+        {
+          label: t('admin.navItems.paymentChannels'),
+          to: '/payment-channels',
+          icon: CreditCard,
+          permission: 'GET:/admin/payment-channels',
+        },
+      ],
+    },
     {
       id: 'products',
       label: t('admin.navGroups.productManagement'),
