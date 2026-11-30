@@ -19,7 +19,7 @@ const emit = defineEmits<{ (e: 'view', order: AdminOrder): void }>()
 const { t, te, locale } = useI18n()
 const rows = computed(() => issuedCardRecords(props.orders))
 const upstreamRows = computed(() => rows.value.filter(row => row.fulfillment.type === 'upstream'))
-const states = ref<Record<number, { statuses: string[]; error: boolean; checked: string }>>({})
+const states = ref<Record<number, { statuses: string[]; upstreamCodes: Array<{ orderNo: string; rawCode: string }>; error: boolean; checked: string }>>({})
 const refreshing = ref(false)
 const copied = ref('')
 let generation = 0
@@ -44,17 +44,20 @@ async function refreshProgress() {
         if (current !== generation) return
         const procurements = (response.data.data || []) as AdminProcurementOrder[]
         const statuses: string[] = []
+        const upstreamCodes: Array<{ orderNo: string; rawCode: string }> = []
         let error = false
         for (const procurement of procurements.filter(p => p.upstream_order_no)) {
           if (current !== generation) return
+          const rawCode = String((procurement as any).upstream_payload || '').trim()
+          upstreamCodes.push({ orderNo: procurement.upstream_order_no, rawCode })
           try {
             const result = await adminAPI.getProcurementRedemption(procurement.id)
             statuses.push(String(result.data.data?.progress_status || 'unknown'))
           } catch { error = true }
         }
-        if (current === generation) states.value[order.id] = { statuses, error, checked: new Date().toLocaleTimeString() }
+        if (current === generation) states.value[order.id] = { statuses, upstreamCodes, error, checked: new Date().toLocaleTimeString() }
       } catch {
-        if (current === generation) states.value[order.id] = { statuses: [], error: true, checked: new Date().toLocaleTimeString() }
+        if (current === generation) states.value[order.id] = { statuses: [], upstreamCodes: [], error: true, checked: new Date().toLocaleTimeString() }
       }
     }
   }
@@ -117,6 +120,17 @@ onUnmounted(() => { generation++; clearTimeout(timer); clearTimeout(copyTimer) }
             <div v-if="row.content" class="space-y-2">
               <pre class="max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded-xl border border-border bg-muted/40 p-3 font-mono text-xs">{{ row.content }}</pre>
               <Button size="xs" variant="outline" @click="copy(row.content, row.key)"><Copy class="size-3" />{{ copied === row.key ? t('issuedCards.copied') : t('admin.common.copy') }}</Button>
+              <div v-for="(up, idx) in (states[row.order.id]?.upstreamCodes || [])" :key="`${row.key}-up-${idx}`" class="space-y-1.5 rounded-xl border border-amber-200/80 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/30 p-2.5 text-xs">
+                <div v-if="up.rawCode && up.rawCode !== row.content" class="space-y-1">
+                  <div class="text-[11px] font-medium text-amber-700 dark:text-amber-300">上游原码</div>
+                  <div class="break-all font-mono text-foreground">{{ up.rawCode }}</div>
+                  <Button size="xs" variant="outline" @click="copy(up.rawCode, `${row.key}-raw-${idx}`)"><Copy class="size-3" />{{ copied === `${row.key}-raw-${idx}` ? t('issuedCards.copied') : '复制原码' }}</Button>
+                </div>
+                <div v-if="up.orderNo" class="space-y-1">
+                  <div class="text-[11px] font-medium text-muted-foreground">上游单号</div>
+                  <div class="break-all font-mono text-[11px] text-muted-foreground">{{ up.orderNo }}</div>
+                </div>
+              </div>
             </div>
             <span v-else class="text-xs text-muted-foreground">{{ t('issuedCards.noContent') }}</span>
           </TableCell>
