@@ -130,7 +130,9 @@ func (s *Service) Verify(scene string, payload contract.VerifyPayload, clientIP 
 			return contract.ErrRequired
 		}
 		store := s.ensureImageStore(setting)
-		if !store.Verify(captchaID, captchaCode, true) {
+		// Always consume on first attempt (even on mismatch) to prevent brute-force/replay.
+		stored := strings.TrimSpace(store.Get(captchaID, true))
+		if stored == "" || !strings.EqualFold(stored, captchaCode) {
 			return contract.ErrInvalid
 		}
 		return nil

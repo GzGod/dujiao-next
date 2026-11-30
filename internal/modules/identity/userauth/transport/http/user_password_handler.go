@@ -84,9 +84,7 @@ func (h *UserPasswordHandler) UserForgotPassword(c *gin.Context) {
 		switch {
 		case errors.Is(err, ErrInvalidEmail):
 			ginutil.RespondError(c, response.CodeBadRequest, "error.email_invalid", nil)
-		case errors.Is(err, ErrUserNotFound):
-			ginutil.RespondError(c, response.CodeNotFound, "error.user_not_found", nil)
-		case errors.Is(err, ErrVerifyCodeInvalid):
+		case errors.Is(err, ErrUserNotFound), errors.Is(err, ErrVerifyCodeInvalid):
 			ginutil.RespondError(c, response.CodeBadRequest, "error.verify_code_invalid", nil)
 		case errors.Is(err, ErrVerifyCodeExpired):
 			ginutil.RespondError(c, response.CodeBadRequest, "error.verify_code_expired", nil)

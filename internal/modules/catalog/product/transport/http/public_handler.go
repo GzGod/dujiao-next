@@ -3,6 +3,7 @@ package producthttp
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 
 	promotiondomain "github.com/dujiao-next/internal/modules/promotion/domain"
@@ -109,7 +110,13 @@ func isResellerTenant(tenant reseller.TenantContext) bool {
 // GetProducts 获取商品列表
 func (h *PublicHandler) GetProducts(c *gin.Context) {
 	page, pageSize := ginutil.ParsePagination(c)
-	categoryID := c.Query("category_id")
+	categoryID := strings.TrimSpace(c.Query("category_id"))
+	if categoryID != "" {
+		if _, err := strconv.ParseUint(categoryID, 10, 64); err != nil {
+			ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+			return
+		}
+	}
 	search := strings.TrimSpace(c.Query("search"))
 	tenant := tenantFromRequest(c)
 

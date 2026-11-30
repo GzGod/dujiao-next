@@ -93,6 +93,9 @@ func (s *OrderService) buildOrderResult(input orderCreateParams) (*orderBuildRes
 		if item.ProductID == 0 || item.Quantity <= 0 {
 			return nil, ErrInvalidOrderItem
 		}
+		if item.Quantity > 100 {
+			return nil, productdomain.ErrMaxPurchaseExceeded
+		}
 		product, err := s.productRepo.GetByID(strconv.FormatUint(uint64(item.ProductID), 10))
 		if err != nil {
 			return nil, err
@@ -432,6 +435,9 @@ func mergeCreateOrderItems(items []CreateOrderItem) ([]CreateOrderItem, error) {
 	for _, item := range items {
 		if item.ProductID == 0 || item.Quantity <= 0 {
 			return nil, ErrInvalidOrderItem
+		}
+		if item.Quantity > 100 {
+			return nil, productdomain.ErrMaxPurchaseExceeded
 		}
 		key := orderdomain.ItemKey(item.ProductID, item.SKUID)
 		if idx, ok := indexMap[key]; ok {

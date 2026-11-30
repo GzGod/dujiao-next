@@ -53,15 +53,15 @@ func CORSMiddleware(cfg config.CORSConfig) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 		origin := c.GetHeader("Origin")
-		allowedOrigin := resolveAllowedOrigin(origin, allowedOrigins, cfg.AllowCredentials)
+		allowedOrigin := resolveAllowedOrigin(origin, c.Request.Host, allowedOrigins, cfg.AllowCredentials)
 		if allowedOrigin != "" {
 			c.Writer.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
 			if allowedOrigin != "*" {
 				c.Writer.Header().Add("Vary", "Origin")
+				if cfg.AllowCredentials {
+					c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
+				}
 			}
-		}
-		if cfg.AllowCredentials {
-			c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
 		}
 		c.Writer.Header().Set("Access-Control-Allow-Headers", headersHeader)
 		c.Writer.Header().Set("Access-Control-Allow-Methods", methodsHeader)
@@ -78,24 +78,30 @@ func CORSMiddleware(cfg config.CORSConfig) gin.HandlerFunc {
 	}
 }
 
-func resolveAllowedOrigin(origin string, allowedOrigins []string, allowCredentials bool) string {
-	if len(allowedOrigins) == 0 {
-		return ""
-	}
-	for _, allowed := range allowedOrigins {
-		if allowed == "*" {
-			if allowCredentials && origin != "" {
-				return origin
-			}
-			return "*"
-		}
-	}
-	if origin == "" {
+func resolveAllowedOrigin(origin, reqHost string, allowedOrigins []string, allowCredentials bool) string {
+	if len(allowedOrigins) == 0 || origin == "" {
 		return ""
 	}
 	for _, allowed := range allowedOrigins {
 		if strings.EqualFold(allowed, origin) {
 			return origin
+		}
+	}
+	for _, allowed := range allowedOrigins {
+		if allowed == "*" {
+			if !allowCredentials {
+				return "*"
+			}
+			// Never reflect arbitrary origins when credentials are enabled; allow same-host or xuegaogx.cc subdomains.
+			lower := strings.ToLower(strings.TrimSpace(origin))
+			host := strings.ToLower(strings.TrimSpace(reqHost))
+			if host != "" && (lower == "https://"+host || lower == "http://"+host) {
+				return origin
+			}
+			if lower == "https://xuegaogx.cc" || strings.HasSuffix(lower, ".xuegaogx.cc") {
+				return origin
+			}
+			return ""
 		}
 	}
 	return ""

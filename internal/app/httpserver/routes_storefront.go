@@ -169,10 +169,18 @@ func registerStorefrontRoutes(
 	guestWrite.Use(middleware.RateLimitMiddleware(redisClient, guestWriteRule, middleware.KeyByIP))
 	guestPaymentLimits, memberPaymentLimits := middleware.PaymentCreationLimitGroups(redisClient, cfg.UserJWT.SecretKey)
 	guestWrite.Use(guestPaymentLimits...)
+	guestOrderCreateLimit := middleware.RateLimitMiddleware(redisClient, middleware.RateLimitRule{
+		Prefix:        "guest_order_create",
+		WindowSeconds: 60,
+		MaxRequests:   5,
+		BlockSeconds:  120,
+		MessageKey:    "error.too_many_requests",
+	}, middleware.KeyByIP)
 	{
 		fulfillmentwiring.NewTelegramDeliveryHandler(c).RegisterGuest(guestWrite)
-		ordertransport.RegisterGuestCreateRoute(guestWrite, orderCreateHandler)
-		ordertransport.RegisterGuestCreateAndPayRoute(guestWrite, orderCreateHandler)
+		guestOrderCreate := guestWrite.Group("", guestOrderCreateLimit)
+		ordertransport.RegisterGuestCreateRoute(guestOrderCreate, orderCreateHandler)
+		ordertransport.RegisterGuestCreateAndPayRoute(guestOrderCreate, orderCreateHandler)
 		paymenttransport.RegisterGuestWriteRoutes(guestWrite, paymentWriteHandler)
 		guestWrite.POST("/payments/gm-cashier", paymentLatestHandler.GuestCashier)
 	}
