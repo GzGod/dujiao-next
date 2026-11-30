@@ -293,13 +293,13 @@ onMounted(() => {
     <!-- 分站 / 代理一站式快捷导航 -->
     <div class="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2.5 text-xs">
       <span class="mr-1 text-muted-foreground">分站中心：</span>
-      <RouterLink to="/reseller-profiles" class="rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground">分销商列表</RouterLink>
-      <RouterLink to="/reseller-operations" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">运营概览</RouterLink>
-      <RouterLink to="/reseller-domains" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">域名管理</RouterLink>
-      <RouterLink to="/reseller-site-configs" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">站点配置</RouterLink>
-      <RouterLink to="/reseller-product-settings" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">商品加价</RouterLink>
-      <RouterLink to="/reseller-ledger-entries" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">账本流水</RouterLink>
-      <RouterLink to="/reseller-withdraws" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">提现审核</RouterLink>
+      <RouterLink to="/resellers/profiles" class="rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground">分销商列表</RouterLink>
+      <RouterLink to="/resellers/operations" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">运营概览</RouterLink>
+      <RouterLink to="/resellers/domains" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">域名管理</RouterLink>
+      <RouterLink to="/resellers/site-configs" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">站点配置</RouterLink>
+      <RouterLink to="/resellers/product-settings" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">商品加价</RouterLink>
+      <RouterLink to="/resellers/ledger-entries" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">账本流水</RouterLink>
+      <RouterLink to="/resellers/withdraws" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">提现审核</RouterLink>
       <RouterLink to="/api-credentials" class="rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">API 代理审批</RouterLink>
     </div>
     <AgentManagementOverview :refresh-token="overviewVersion" />

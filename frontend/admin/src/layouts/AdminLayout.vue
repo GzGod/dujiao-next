@@ -152,9 +152,9 @@ const navGroups = computed<NavGroup[]>(() => {
         },
         {
           label: t('agentManagement.sites'),
-          to: '/reseller-profiles',
+          to: '/resellers/profiles',
           icon: Users,
-          permission: 'GET:/admin/reseller-profiles',
+          permission: 'GET:/admin/resellers/profiles',
         },
         {
           label: t('admin.navItems.procurementOrders'),

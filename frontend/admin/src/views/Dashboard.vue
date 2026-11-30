@@ -433,7 +433,7 @@ onMounted(() => {
         type="button"
         class="flex items-center justify-between rounded-xl border px-4 py-3 text-left transition hover:shadow-sm"
         :class="todoCounts.resellerPending > 0 ? 'border-violet-300 bg-violet-50/70 dark:border-violet-800 dark:bg-violet-950/30' : 'border-border bg-card'"
-        @click="router.push('/reseller-profiles')"
+        @click="router.push('/resellers/profiles')"
       >
         <div>
           <div class="text-xs text-muted-foreground">分站 / 代理待审批</div>
@@ -445,7 +445,7 @@ onMounted(() => {
         type="button"
         class="flex items-center justify-between rounded-xl border px-4 py-3 text-left transition hover:shadow-sm"
         :class="todoCounts.withdrawPending > 0 ? 'border-blue-300 bg-blue-50/70 dark:border-blue-800 dark:bg-blue-950/30' : 'border-border bg-card'"
-        @click="router.push('/reseller-withdraws')"
+        @click="router.push('/resellers/withdraws')"
       >
         <div>
           <div class="text-xs text-muted-foreground">分销提现待审核</div>
