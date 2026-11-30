@@ -42,7 +42,7 @@
           </RouterLink>
           <RouterLink :to="ordersPath" class="xh__text">{{ t('xgai.nav.orders') }}</RouterLink>
           <RouterLink :to="accountPath" class="xh__text">{{ accountLabel }}</RouterLink>
-          <RouterLink to="/products" class="x-btn x-btn--primary xh__buy">
+          <RouterLink v-if="showDesktopBuy" to="/products" class="x-btn x-btn--primary xh__buy">
             {{ t('xgai.nav.buy') }} <ArrowRight />
           </RouterLink>
           <button type="button" class="xh__burger" :class="{ 'is-open': menuOpen }" :aria-expanded="menuOpen" :aria-label="t('navbar.more')" @click="menuOpen = !menuOpen">
@@ -106,6 +106,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
 import { ArrowRight, Languages, ShoppingBag } from 'lucide-vue-next'
 import { useAppStore } from '../../../stores/app'
 import ThemeSwitch from '../../../components/ThemeSwitch.vue'
@@ -123,6 +124,7 @@ import '../styles/xgai-checkout.css'
 const { t } = useI18n()
 const { theme } = useTheme()
 const route = useRoute()
+const showDesktopBuy = useMediaQuery('(min-width: 861px)')
 const appStore = useAppStore()
 const cartStore = useCartStore()
 const userAuthStore = useUserAuthStore()
