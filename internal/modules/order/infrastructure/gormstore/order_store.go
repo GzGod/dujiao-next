@@ -453,6 +453,15 @@ func (r *Store) ListAdmin(filter ordercontract.ListFilter) ([]orderdomain.Order,
 	if filter.RiskHoldStatus != "" {
 		query = query.Where("orders.risk_hold_status = ?", filter.RiskHoldStatus)
 	}
+	switch filter.Source {
+	case "main":
+		query = query.Where("orders.reseller_id IS NULL")
+	case "reseller":
+		query = query.Where("orders.reseller_id IS NOT NULL")
+	}
+	if filter.NeedInvoiceOnly {
+		query = query.Where("orders.need_invoice = ?", true)
+	}
 	if filter.RiskEvaluatedOnly {
 		query = query.Where("orders.payment_risk_evaluated_at IS NOT NULL")
 	}

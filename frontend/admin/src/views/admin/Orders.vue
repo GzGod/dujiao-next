@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { manualFulfillmentTargets } from '@/utils/manualFulfillment'
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -31,6 +31,8 @@ import { adminUrl } from '@/utils/adminBase'
 
 const auth = useAdminAuthStore()
 const riskFilter = ref<"all" | "pending_review" | "shadow" | "evaluated" | "released" | "rejected">("all")
+const sourceFilter = ref<'all' | 'main' | 'reseller'>('all')
+const invoiceOnly = ref(false)
 const evidenceOpen = ref(false)
 const evidenceOrderNo = ref('')
 const view = ref<'orders' | 'issued'>('orders')
@@ -72,6 +74,73 @@ const userDetailLink = (userId: number) => adminUrl(`/users/${userId}`)
 const itemSkuLabel = (item: AdminOrderItem & Record<string, unknown>) =>
   formatSkuDisplayLabel((item as any)?.sku_snapshot, locale.value)
 
+const isPaidOrder = (order: AdminOrder) =>
+  ['paid', 'fulfilling', 'partially_delivered', 'delivered', 'completed'].includes(order.status)
+
+const paymentChannelLabel = (raw?: string) => {
+  const v = String(raw || '').toLowerCase()
+  if (!v) return ''
+  if (v.includes('alipay')) return '支付宝'
+  if (v.includes('wechat') || v.includes('wxpay')) return '微信'
+  if (v.includes('usdt') || v.includes('trc') || v.includes('erc') || v.includes('crypto')) return 'USDT'
+  if (v === 'wallet') return '余额'
+  return v.toUpperCase()
+}
+
+const orderFulfillmentKind = (order: AdminOrder) => {
+  const items = [
+    ...(order.items || []),
+    ...((order.children || []).flatMap((c: any) => c.items || [])),
+  ]
+  if (items.some((i: any) => i.fulfillment_type === 'manual')) return 'manual'
+  if (items.some((i: any) => i.fulfillment_type === 'upstream')) return 'upstream'
+  if (items.some((i: any) => i.fulfillment_type === 'auto')) return 'auto'
+  return ''
+}
+
+const riskHoldMeta = (status?: string) => {
+  switch (status) {
+    case 'pending_review':
+      return { label: '风控待审', cls: 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300' }
+    case 'rejected':
+      return { label: '涉诈拦截', cls: 'border-red-300 bg-red-50 text-red-700 dark:border-red-700 dark:bg-red-950/60 dark:text-red-300' }
+    case 'released':
+      return { label: '已核实放行', cls: 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' }
+    default:
+      return null
+  }
+}
+
+const pageSummary = computed(() => {
+  let paidCount = 0
+  let totalAmount = 0
+  let resellerProfit = 0
+  let myProfit = 0
+  for (const o of orders.value as any[]) {
+    if (!isPaidOrder(o)) continue
+    paidCount++
+    totalAmount += Number(o.total_amount || 0)
+    resellerProfit += Number(o.reseller_profit_amount || 0)
+    myProfit += Number(o.my_profit_amount || 0)
+  }
+  return {
+    paidCount,
+    totalAmount: totalAmount.toFixed(2),
+    resellerProfit: resellerProfit.toFixed(2),
+    myProfit: myProfit.toFixed(2),
+  }
+})
+
+const setSourceFilter = (val: 'all' | 'main' | 'reseller') => {
+  sourceFilter.value = val
+  fetchOrders(1)
+}
+
+const toggleInvoiceOnly = () => {
+  invoiceOnly.value = !invoiceOnly.value
+  fetchOrders(1)
+}
+
 const normalizeMaxRefundDays = (raw: unknown) => {
   const parsed = Number(raw)
   if (!Number.isFinite(parsed)) return 30
@@ -108,6 +177,8 @@ const fetchOrders = async (page = 1, options: ListFetchOptions = {}) => {
       page,
       page_size: pagination.value.page_size,
       issued_only: view.value === 'issued' ? true : undefined,
+      source: sourceFilter.value !== 'all' ? sourceFilter.value : undefined,
+      need_invoice: invoiceOnly.value ? true : undefined,
       status: normalizeFilterValue(filters.status) || undefined,
       risk_hold_status: ['pending_review', 'released', 'rejected'].includes(riskFilter.value) ? riskFilter.value : undefined,
       risk_evaluated_only: riskFilter.value === "evaluated" ? true : undefined,
@@ -174,19 +245,6 @@ const changePageSize = (size: number) => {
   if (size === pagination.value.page_size) return
   pagination.value.page_size = size
   fetchOrders(1)
-}
-
-const canUpdateStatus = (order: AdminOrder) => {
-  if (!order) return false
-  return order.status !== 'completed' && order.status !== 'canceled' && order.status !== 'partially_refunded' && order.status !== 'refunded'
-}
-
-const updateStatus = async (order: AdminOrder) => {
-  if (!canUpdateStatus(order)) return
-  const status = statusEdits[order.id]
-  if (!status || status === order.status) return
-  await adminAPI.updateOrderStatus(order.id, { status })
-  fetchOrders(pagination.value.page)
 }
 
 const markCompleted = async (order: AdminOrder) => {
@@ -398,98 +456,128 @@ watch(
       </div>
     </div>
 
+    <div v-if="view === 'orders'" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-xs">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-muted-foreground mr-1">快捷筛选：</span>
+        <Button size="xs" :variant="sourceFilter === 'all' ? 'default' : 'outline'" @click="setSourceFilter('all')">全部来源</Button>
+        <Button size="xs" :variant="sourceFilter === 'main' ? 'default' : 'outline'" @click="setSourceFilter('main')">仅主站</Button>
+        <Button size="xs" :variant="sourceFilter === 'reseller' ? 'default' : 'outline'" @click="setSourceFilter('reseller')">仅分站</Button>
+        <Button size="xs" :variant="invoiceOnly ? 'default' : 'outline'" @click="toggleInvoiceOnly">仅需开票</Button>
+      </div>
+      <div class="flex flex-wrap items-center gap-4 text-muted-foreground">
+        <span>本页成交：<strong class="font-mono text-foreground">{{ pageSummary.paidCount }} 单</strong></span>
+        <span>成交总额：<strong class="font-mono text-foreground">¥{{ pageSummary.totalAmount }}</strong></span>
+        <span>分销利润：<strong class="font-mono text-amber-600 dark:text-amber-400">¥{{ pageSummary.resellerProfit }}</strong></span>
+        <span>本站毛利：<strong class="font-mono text-emerald-600 dark:text-emerald-400">¥{{ pageSummary.myProfit }}</strong></span>
+      </div>
+    </div>
+
     <div class="rounded-xl border border-border bg-card overflow-x-auto relative">
       <IssuedCardsTable v-if="view === 'issued'" :orders="orders" :loading="loading" @view="openDetail" />
-      <Table v-else class="min-w-[1120px]">
+      <Table v-else class="min-w-[960px]">
         <TableHeader class="bg-muted/40 text-xs uppercase text-muted-foreground">
           <TableRow>
-            <TableHead class="px-4 py-3">{{ t('admin.orders.table.id') }}</TableHead>
-            <TableHead class="px-4 py-3 min-w-[140px]">{{ t('admin.orders.table.orderNo') }}</TableHead>
-            <TableHead class="px-4 py-3 min-w-[140px]">{{ t('admin.orders.table.items') }}</TableHead>
-            <TableHead class="px-4 py-3 min-w-[140px]">{{ t('admin.orders.table.user') }}</TableHead>
-            <TableHead class="px-4 py-3 hidden xl:table-cell">{{ t('admin.orders.table.ip') }}</TableHead>
-            <TableHead class="px-4 py-3">{{ t('admin.orders.table.amount') }}</TableHead>
-            <TableHead class="px-4 py-3">{{ t('admin.orders.table.status') }}</TableHead>
-            <TableHead class="px-4 py-3">{{ t('admin.orders.table.createdAt') }}</TableHead>
-            <TableHead class="px-4 py-3">{{ t('admin.orders.table.updatedAt') }}</TableHead>
-            <TableHead class="px-4 py-3 min-w-[140px] text-right sticky right-0 bg-muted/40 z-10">{{ t('admin.orders.table.action') }}</TableHead>
+            <TableHead class="px-3 py-3">{{ t('admin.orders.table.id') }}</TableHead>
+            <TableHead class="px-3 py-3 min-w-[170px]">订单号 / 来源</TableHead>
+            <TableHead class="px-3 py-3 min-w-[170px]">商品 / 履约</TableHead>
+            <TableHead class="px-3 py-3 min-w-[150px]">买家 / IP</TableHead>
+            <TableHead class="px-3 py-3 min-w-[155px]">金额 / 利润</TableHead>
+            <TableHead class="px-3 py-3">状态 / 风控</TableHead>
+            <TableHead class="px-3 py-3">时间</TableHead>
+            <TableHead class="px-3 py-3 min-w-[110px] text-right sticky right-0 bg-muted/40 z-10">{{ t('admin.orders.table.action') }}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody class="divide-y divide-border">
           <TableRow v-if="loading">
-            <TableCell :colspan="10" class="p-0">
-              <TableSkeleton :columns="10" :rows="5" />
+            <TableCell :colspan="8" class="p-0">
+              <TableSkeleton :columns="8" :rows="5" />
             </TableCell>
           </TableRow>
           <TableRow v-else-if="orders.length === 0">
-            <TableCell colspan="10" class="px-4 py-8 text-center text-muted-foreground">{{ t('admin.orders.empty') }}</TableCell>
+            <TableCell colspan="8" class="px-4 py-8 text-center text-muted-foreground">{{ t('admin.orders.empty') }}</TableCell>
           </TableRow>
           <TableRow v-for="order in orders" :key="order.id" class="hover:bg-muted/30">
-            <TableCell class="px-4 py-3">
+            <TableCell class="px-3 py-3 align-top">
               <IdCell :value="order.id" />
             </TableCell>
-            <TableCell class="min-w-[140px] px-4 py-3">
+            <TableCell class="min-w-[170px] px-3 py-3 align-top">
               <div class="flex items-center gap-1.5">
-                <span class="break-all font-medium text-foreground text-xs">{{ order.order_no }}</span>
-                <button type="button" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/60 text-muted-foreground hover:text-foreground hover:border-border" :title="t('admin.common.copy')" @click="handleCopyOrderNo(order.order_no)">
+                <span class="break-all font-mono font-medium text-foreground text-xs">{{ order.order_no }}</span>
+                <button type="button" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/60 text-muted-foreground hover:text-foreground hover:border-border" :title="t('admin.common.copy')" @click="handleCopyOrderNo(order.order_no)">
                   <Copy class="h-3 w-3" />
                 </button>
               </div>
+              <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                <span v-if="(order as any).reseller_id" class="inline-flex items-center rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/50 dark:text-violet-300">
+                  分站 · {{ (order as any).reseller_domain || `#${(order as any).reseller_id}` }}
+                </span>
+                <span v-else class="inline-flex items-center rounded border border-border/70 bg-muted/40 px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                  主站
+                </span>
+              </div>
             </TableCell>
-            <TableCell class="min-w-[140px] px-4 py-3">
+            <TableCell class="min-w-[170px] px-3 py-3 align-top">
               <div v-if="order.items && order.items.length > 0" class="space-y-1">
-                <div v-for="item in order.items" :key="item.id" class="text-xs">
+                <div v-for="item in order.items" :key="item.id" class="text-xs leading-snug">
                   <span class="text-foreground">{{ getLocalizedText(item.title) || '-' }}</span>
-                  <span v-if="itemSkuLabel(item)" class="ml-1 text-muted-foreground">
-                    ({{ itemSkuLabel(item) }})
-                  </span>
-                  <span class="ml-1 text-muted-foreground">x{{ item.quantity }}</span>
+                  <span v-if="itemSkuLabel(item)" class="ml-1 text-muted-foreground">({{ itemSkuLabel(item) }})</span>
+                  <span class="ml-1 font-medium text-muted-foreground">×{{ item.quantity }}</span>
                 </div>
               </div>
               <span v-else class="text-xs text-muted-foreground">-</span>
+              <div v-if="orderFulfillmentKind(order)" class="mt-1.5">
+                <span v-if="orderFulfillmentKind(order) === 'manual'" class="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">人工发货</span>
+                <span v-else class="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[11px] text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300">上游自动</span>
+              </div>
             </TableCell>
-            <TableCell class="min-w-[140px] px-4 py-3 text-xs text-muted-foreground">
+            <TableCell class="min-w-[150px] px-3 py-3 align-top text-xs text-muted-foreground">
               <div v-if="order.user_id">
                 <div class="break-words text-foreground">{{ order.user_display_name || '-' }}</div>
                 <div class="break-all text-muted-foreground">{{ order.user_email || '-' }}</div>
                 <div class="mt-0.5">
-                  <a :href="userDetailLink(order.user_id)" target="_blank" rel="noopener" class="text-primary underline-offset-4 hover:underline">
-                    #{{ order.user_id }}
-                  </a>
+                  <a :href="userDetailLink(order.user_id)" target="_blank" rel="noopener" class="text-primary underline-offset-4 hover:underline">#{{ order.user_id }}</a>
                 </div>
               </div>
               <div v-else class="break-all">{{ t('admin.orders.guestLabel') }}: {{ order.guest_email || '-' }}</div>
+              <div v-if="order.client_ip" class="mt-1 font-mono text-[11px] text-muted-foreground/80">IP: {{ order.client_ip }}</div>
             </TableCell>
-            <TableCell class="px-4 py-3 text-xs text-muted-foreground hidden xl:table-cell">{{ order.client_ip || '-' }}</TableCell>
-            <TableCell class="px-4 py-3 font-mono text-xs text-foreground">{{ formatMoney(order.total_amount, order.currency) }}</TableCell>
-            <TableCell class="px-4 py-3 whitespace-nowrap">
-              <span class="inline-flex rounded-full border px-2 py-0.5 text-xs" :class="statusClass(order.status)">
-                {{ statusLabel(order.status) }}
-              </span>
+            <TableCell class="min-w-[155px] px-3 py-3 align-top text-xs">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-mono font-semibold text-foreground">{{ formatMoney(order.total_amount, order.currency) }}</span>
+                <span v-if="paymentChannelLabel((order as any).payment_channel_type)" class="inline-flex rounded border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                  {{ paymentChannelLabel((order as any).payment_channel_type) }}
+                </span>
+              </div>
+              <div v-if="(order as any).need_invoice" class="mt-1">
+                <span class="inline-flex rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300">
+                  需开票 +{{ formatMoney((order as any).invoice_fee_amount, order.currency) }}
+                </span>
+              </div>
+              <div v-if="isPaidOrder(order)" class="mt-1 space-y-0.5 text-[11px] font-mono">
+                <div v-if="Number((order as any).reseller_profit_amount || 0) > 0" class="text-amber-600 dark:text-amber-400">
+                  分销: +{{ formatMoney((order as any).reseller_profit_amount, order.currency) }}
+                </div>
+                <div v-if="(order as any).my_profit_amount !== undefined" class="text-emerald-600 dark:text-emerald-400">
+                  我方: {{ Number((order as any).my_profit_amount) >= 0 ? '+' : '' }}{{ formatMoney((order as any).my_profit_amount, order.currency) }}
+                </div>
+              </div>
             </TableCell>
-            <TableCell class="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ formatDate(order.created_at) }}</TableCell>
-            <TableCell class="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ formatDate(order.updated_at) }}</TableCell>
-            <TableCell class="min-w-[140px] px-4 py-3 sticky right-0 bg-card z-10">
+            <TableCell class="px-3 py-3 align-top whitespace-nowrap">
+              <div class="flex flex-col items-start gap-1">
+                <span class="inline-flex rounded-full border px-2 py-0.5 text-xs" :class="statusClass(order.status)">
+                  {{ statusLabel(order.status) }}
+                </span>
+                <span v-if="riskHoldMeta((order as any).risk_hold_status)" class="inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium" :class="riskHoldMeta((order as any).risk_hold_status)!.cls">
+                  {{ riskHoldMeta((order as any).risk_hold_status)!.label }}
+                </span>
+              </div>
+            </TableCell>
+            <TableCell class="px-3 py-3 align-top text-xs text-muted-foreground whitespace-nowrap">
+              <div class="text-foreground">{{ formatDate(order.created_at) }}</div>
+              <div class="mt-0.5 text-[11px] text-muted-foreground/80">更新: {{ formatDate(order.updated_at) }}</div>
+            </TableCell>
+            <TableCell class="min-w-[110px] px-3 py-3 align-top sticky right-0 bg-card z-10">
               <div class="flex flex-wrap items-center justify-end gap-1.5">
-                <Select v-if="canUpdateStatus(order)" v-model="statusEdits[order.id]">
-                  <SelectTrigger class="h-7 w-[130px] text-xs">
-                    <SelectValue :placeholder="t('admin.orders.filterStatusAll')" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="pending_payment">{{ t('order.status.pending_payment') }}</SelectItem>
-                    <SelectItem value="paid">{{ t('order.status.paid') }}</SelectItem>
-                    <SelectItem value="fulfilling">{{ t('order.status.fulfilling') }}</SelectItem>
-                    <SelectItem value="partially_delivered">{{ t('order.status.partially_delivered') }}</SelectItem>
-                    <SelectItem value="partially_refunded">{{ t('order.status.partially_refunded') }}</SelectItem>
-                    <SelectItem value="delivered">{{ t('order.status.delivered') }}</SelectItem>
-                    <SelectItem value="completed">{{ t('order.status.completed') }}</SelectItem>
-                    <SelectItem v-if="order.status === 'pending_payment'" value="canceled">{{ t('order.status.canceled') }}</SelectItem>
-                    <SelectItem value="refunded">{{ t('order.status.refunded') }}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button v-if="canUpdateStatus(order)" size="xs" variant="outline" @click="updateStatus(order)">
-                  {{ t('admin.orders.update') }}
-                </Button>
                 <Button v-if="manualFulfillmentTargets(order).length" size="xs" variant="secondary" @click="openManualDelivery(order)">
                   {{ t('admin.orders.manualDeliveryAction') }}
                 </Button>

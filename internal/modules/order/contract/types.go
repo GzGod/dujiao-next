@@ -16,6 +16,8 @@ type ListFilter struct {
 	PendingExpiredBefore   *time.Time
 	RiskEvaluatedOnly      bool
 	IssuedOnly             bool
+	Source                 string
+	NeedInvoiceOnly        bool
 	SkipRelations          bool
 	ExcludeID              uint
 	RiskIP                 string

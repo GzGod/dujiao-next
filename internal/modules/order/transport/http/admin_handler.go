@@ -19,6 +19,7 @@ import (
 
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
+	"github.com/shopspring/decimal"
 
 	"github.com/gin-gonic/gin"
 )
@@ -36,6 +37,8 @@ type OrderListFilter struct {
 	RiskShadowCandidate bool
 	RiskEvaluatedOnly   bool
 	IssuedOnly          bool
+	Source              string
+	NeedInvoiceOnly     bool
 	Page                int
 	PageSize            int
 	UserID              uint
@@ -117,8 +120,12 @@ func NewAdminHandler(
 // AdminOrderListItem 管理端订单列表返回
 type AdminOrderListItem struct {
 	orderdomain.Order
-	UserEmail       string `json:"user_email,omitempty"`
-	UserDisplayName string `json:"user_display_name,omitempty"`
+	UserEmail          string `json:"user_email,omitempty"`
+	UserDisplayName    string `json:"user_display_name,omitempty"`
+	RiskHoldStatus     string `json:"risk_hold_status,omitempty"`
+	PaymentChannelType string `json:"payment_channel_type,omitempty"`
+	CostAmount         string `json:"cost_amount,omitempty"`
+	MyProfitAmount     string `json:"my_profit_amount,omitempty"`
 }
 
 // AdminOrderPaymentItem 管理端订单详情中的支付项
@@ -172,11 +179,17 @@ func (h *AdminHandler) AdminListOrders(c *gin.Context) {
 			riskStatus = status
 		}
 	}
+	source := strings.TrimSpace(c.Query("source"))
+	if source != "main" && source != "reseller" {
+		source = ""
+	}
 	orders, total, err := h.orders.ListOrdersForAdmin(OrderListFilter{
 		RiskHoldStatus:      riskStatus,
 		RiskShadowCandidate: ginutil.IsSuperAdmin(c) && c.Query("risk_shadow_candidate") == "true",
 		RiskEvaluatedOnly:   ginutil.IsSuperAdmin(c) && c.Query("risk_evaluated_only") == "true",
 		IssuedOnly:          c.Query("issued_only") == "true",
+		Source:              source,
+		NeedInvoiceOnly:     c.Query("need_invoice") == "true",
 		Page:                page,
 		PageSize:            pageSize,
 		UserID:              userID,
@@ -221,17 +234,52 @@ func (h *AdminHandler) AdminListOrders(c *gin.Context) {
 	}
 
 	items := make([]AdminOrderListItem, 0, len(orders))
+	isSuper := ginutil.IsSuperAdmin(c)
 	for _, order := range orders {
 		var email, displayName string
 		if user, ok := userMap[order.UserID]; ok {
 			email = user.Email
 			displayName = user.DisplayName
 		}
-		items = append(items, AdminOrderListItem{
-			Order:           order,
-			UserEmail:       email,
-			UserDisplayName: displayName,
-		})
+		var channelType string
+		if order.WalletPaidAmount.Decimal.IsPositive() && !order.OnlinePaidAmount.Decimal.IsPositive() {
+			channelType = "wallet"
+		} else if h.payments != nil {
+			if pays, pErr := h.payments.ListPaymentsByOrderID(order.ID); pErr == nil && len(pays) > 0 {
+				for _, p := range pays {
+					if p.Status == "success" {
+						channelType = paymentDisplayChannelType(p)
+						break
+					}
+				}
+				if channelType == "" {
+					channelType = paymentDisplayChannelType(pays[0])
+				}
+			}
+		}
+		costTotal := decimal.Zero
+		for _, it := range order.Items {
+			costTotal = costTotal.Add(it.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(it.Quantity))))
+		}
+		for _, ch := range order.Children {
+			for _, it := range ch.Items {
+				costTotal = costTotal.Add(it.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(it.Quantity))))
+			}
+		}
+		costTotal = costTotal.Round(2)
+		myProfit := order.TotalAmount.Decimal.Sub(costTotal).Sub(order.ResellerProfitAmount.Decimal).Round(2)
+		row := AdminOrderListItem{
+			Order:              order,
+			UserEmail:          email,
+			UserDisplayName:    displayName,
+			PaymentChannelType: channelType,
+			CostAmount:         costTotal.StringFixed(2),
+			MyProfitAmount:     myProfit.StringFixed(2),
+		}
+		if isSuper {
+			row.RiskHoldStatus = order.RiskHoldStatus
+		}
+		items = append(items, row)
 	}
 
 	response.SuccessWithPage(c, items, pagination)

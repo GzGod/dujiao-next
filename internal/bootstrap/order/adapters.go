@@ -46,6 +46,8 @@ type orderAdminQueryAdapter struct {
 func (a orderAdminQueryAdapter) ListOrdersForAdmin(filter ordertransport.OrderListFilter) ([]orderdomain.Order, int64, error) {
 	return a.orders.ListOrdersForAdmin(ordercontract.ListFilter{
 		IssuedOnly:          filter.IssuedOnly,
+		Source:              filter.Source,
+		NeedInvoiceOnly:     filter.NeedInvoiceOnly,
 		RiskHoldStatus:      filter.RiskHoldStatus,
 		RiskShadowCandidate: filter.RiskShadowCandidate,
 		RiskEvaluatedOnly:   filter.RiskEvaluatedOnly,
