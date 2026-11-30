@@ -258,11 +258,14 @@ func (h *AdminHandler) AdminListOrders(c *gin.Context) {
 			}
 		}
 		costTotal := decimal.Zero
-		for _, it := range order.Items {
-			costTotal = costTotal.Add(it.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(it.Quantity))))
-		}
-		for _, ch := range order.Children {
-			for _, it := range ch.Items {
+		if len(order.Children) > 0 {
+			for _, ch := range order.Children {
+				for _, it := range ch.Items {
+					costTotal = costTotal.Add(it.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(it.Quantity))))
+				}
+			}
+		} else {
+			for _, it := range order.Items {
 				costTotal = costTotal.Add(it.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(it.Quantity))))
 			}
 		}
