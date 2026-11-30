@@ -1,6 +1,7 @@
 package migrations
 
 import (
+	"github.com/dujiao-next/internal/bootstrap/herosms"
 	"github.com/dujiao-next/internal/constants"
 	affiliatedomain "github.com/dujiao-next/internal/modules/affiliate/domain"
 	apicredentialdomain "github.com/dujiao-next/internal/modules/apicredential/domain"
@@ -96,6 +97,7 @@ func AutoMigrate() error {
 		&procurementdomain.Order{},
 		&procurementdomain.ReleaseBatch{},
 		&procurementdomain.RedemptionAlias{},
+		&herosms.Activation{},
 		&downstreamcallbackdomain.OrderRef{},
 		&reconciliationdomain.Job{},
 		&reconciliationdomain.Item{},

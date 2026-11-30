@@ -10,6 +10,7 @@ import (
 	"github.com/dujiao-next/internal/app/httpserver/middleware"
 	affiliatebootstrap "github.com/dujiao-next/internal/bootstrap/affiliate"
 	fulfillmentwiring "github.com/dujiao-next/internal/bootstrap/fulfillment"
+	"github.com/dujiao-next/internal/bootstrap/herosms"
 	upstreamwiring "github.com/dujiao-next/internal/bootstrap/upstreamapi"
 	"github.com/dujiao-next/internal/config"
 	affiliatetransport "github.com/dujiao-next/internal/modules/affiliate/transport/http"
@@ -206,6 +207,7 @@ func registerStorefrontRoutes(
 	user.Use(memberPaymentLimits...)
 	{
 		userauthtransport.RegisterUserProfileRoutes(user, userProfileHandler)
+		herosms.RegisterUserRoutes(user, c)
 		auditlogtransport.RegisterUserRoutes(user, userAuditLogHandler)
 		userauthtransport.RegisterUserPasswordRoutes(user, userPasswordHandler)
 		userauthtransport.RegisterUserTelegramRoutes(user, userTelegramHandler)
