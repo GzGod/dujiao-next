@@ -31,13 +31,13 @@ let drag: { id: number; x: number; y: number; left: number; top: number } | null
 let suppressClick = false
 const positionKey = 'xuegaoai_support_position_v1'
 const clampPosition = (x: number, y: number) => ({
-  x: Math.max(8, Math.min(x, window.innerWidth - (floater.value?.offsetWidth || 100) - 8)),
-  y: Math.max(8, Math.min(y, window.innerHeight - (floater.value?.offsetHeight || 155) - 8)),
+  x: Math.max(8, Math.min(x, document.documentElement.clientWidth - (floater.value?.offsetWidth || 100) - 8)),
+  y: Math.max(8, Math.min(y, document.documentElement.clientHeight - (floater.value?.offsetHeight || 155) - 8)),
 })
 const restorePosition = () => {
   try {
     const value = JSON.parse(localStorage.getItem(positionKey) || 'null')
-    if (value && Number.isFinite(value.x) && Number.isFinite(value.y)) position.value = clampPosition(value.x * window.innerWidth, value.y * window.innerHeight)
+    if (value && Number.isFinite(value.x) && Number.isFinite(value.y)) position.value = clampPosition(value.x * document.documentElement.clientWidth, value.y * document.documentElement.clientHeight)
   } catch { /* Keep default placement. */ }
 }
 const startDrag = (event: PointerEvent) => {
@@ -58,7 +58,7 @@ const moveDrag = (event: PointerEvent) => {
 }
 const savePosition = () => {
   if (!position.value) return
-  try { localStorage.setItem(positionKey, JSON.stringify({ x: position.value.x / window.innerWidth, y: position.value.y / window.innerHeight })) } catch { /* Current position still works. */ }
+  try { localStorage.setItem(positionKey, JSON.stringify({ x: position.value.x / document.documentElement.clientWidth, y: position.value.y / document.documentElement.clientHeight })) } catch { /* Current position still works. */ }
 }
 const moveWithKeyboard = (event: KeyboardEvent) => {
   const deltas: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
