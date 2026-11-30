@@ -1,7 +1,7 @@
 <template>
   <StoreBuilder v-if="loaded" v-model="state" v-model:lang="lang" v-model:note="notice"
     :domain="domain?.domain || snapshot.profile?.apply_domain || ''" :records="records" :busy="busy"
-    @advance="advance" @verify="verify" @upload="upload" @workspace="router.push('/reseller')" />
+    @advance="advance" @verify="verify" @bind-domain="bindDomain" @upload="upload" @workspace="router.push('/reseller')" />
   <div v-else class="p-6" role="status">{{ notice || t('resellerConsole.common.loading') }}
     <button v-if="notice" @click="initialize">{{ t('orders.filters.refresh') }}</button>
   </div>
@@ -26,7 +26,7 @@ const lang = computed({get:()=>app.locale as 'zh-CN'|'zh-TW'|'en-US',set:value=>
 const current = ref(props.snapshot)
 const domain = computed(()=>current.value.profile?.apply_domain
   ? current.value.domains.find(row=>row.domain===current.value.profile?.apply_domain)
-  : current.value.domains.find(row=>row.is_primary))
+  : (current.value.domains.find(row=>row.is_primary) || current.value.domains[0]))
 const records = computed(()=>{
   const dns=domain.value?.dns
   if(!dns)return []
@@ -101,6 +101,17 @@ async function advance(){
     }else if(state.value.step===1){await saveProducts()}
     else if(!state.value.verified)return
     state.value.step++
+  }catch(error){failure(error)}finally{busy.value=false}
+}
+async function bindDomain(raw:string){
+  if(busy.value)return
+  const cleaned=raw.trim().toLowerCase()
+  if(!cleaned)return
+  busy.value=true;notice.value=''
+  try{
+    await resellerAPI.submitDomain({domain:cleaned})
+    current.value=(await resellerAPI.managementProfile()).data.data
+    state.value.verified=!!domain.value && isStorefrontReady(domain.value)
   }catch(error){failure(error)}finally{busy.value=false}
 }
 async function verify(){

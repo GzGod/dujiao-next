@@ -26,7 +26,7 @@ const props = defineProps<{
   demo?: boolean
 }>()
 const emit = defineEmits<{
-  advance: []; verify: []; reset: []; workspace: []
+  advance: []; verify: []; reset: []; workspace: []; bindDomain: [domain: string]
   upload: [file:File,field:'logo'|'favicon']
 }>()
 const state = defineModel<{
@@ -46,7 +46,9 @@ const platformLogo=computed(()=>dark.value?'/brand/xuegaoai-horizontal-dark-0333
 const logo=computed(()=>state.value.logo || platformLogo.value)
 function reset(){workspace.value=false;wide.value=false;emit('reset')}
 function advance(){if(valid.value && !props.busy)emit('advance')}
+const domainInput=ref('')
 function verify(){emit('verify')}
+function submitBindDomain(){const v=domainInput.value.trim();if(!v)return;emit('bindDomain',v)}
 function returnToWorkspace(){if(props.demo){workspace.value=!workspace.value;if(!workspace.value)state.value.step=0}else emit('workspace')}
 function upload(e:Event,field:'logo'|'favicon'='logo'){
   const input=e.target as HTMLInputElement,file=input.files?.[0];input.value=''
@@ -74,7 +76,7 @@ async function copy(type:string,value:string){await navigator.clipboard.writeTex
 <div class="field">{{faviconLabel}}<div class="upload"><img :src="state.favicon || '/favicon.svg'" style="height:24px" alt=""><label class="uploadBtn"><Upload/>{{t(13)}}<input type="file" accept="image/png,image/jpeg,image/webp" :disabled="busy" @change="upload($event,'favicon')"></label><button v-if="state.favicon" class="quiet" @click="state.favicon=''">{{t(14)}}</button></div></div>
 </template>
 <template v-else-if="state.step===1"><div v-for="p in state.products" :key="p.key" class="row"><div><label><input type="checkbox" v-model="p.listed"> {{p.title}}</label><small class="cost">{{labels[lang].cost}} · ¥{{p.cost}}</small></div><label class="price">{{t(30)}} ¥ <input type="number" min=".01" step=".01" :disabled="!p.listed" v-model.number="p.price"></label></div></template>
-<template v-else-if="state.step===2"><div class="domain"><Globe2/>{{domain}}</div><div class="dns" v-for="r in records" :key="r.type"><b>{{r.type}}</b><div><small>{{r.host}}</small><code>{{r.value}}</code></div><button :aria-label="t(21)" @click="copy(r.type,r.value)"><Check v-if="copied===r.type"/><Copy v-else/></button></div><button class="check" :disabled="busy || state.verified" @click="verify">{{!demo && !busy && !state.verified ? checkLabel[lang] : t(state.verified?25:busy?24:23)}}</button><small v-if="demo">{{t(34)}}</small></template>
+<template v-else-if="state.step===2"><template v-if="domain || demo"><div class="domain"><Globe2/>{{domain}}</div><div class="dns" v-for="r in records" :key="r.type"><b>{{r.type}}</b><div><small>{{r.host}}</small><code>{{r.value}}</code></div><button :aria-label="t(21)" @click="copy(r.type,r.value)"><Check v-if="copied===r.type"/><Copy v-else/></button></div><button class="check" :disabled="busy || state.verified" @click="verify">{{!demo && !busy && !state.verified ? checkLabel[lang] : t(state.verified?25:busy?24:23)}}</button><small v-if="demo">{{t(34)}}</small></template><div v-else style="display:flex;flex-direction:column;gap:10px;margin:8px 0;"><input v-model="domainInput" type="text" placeholder="请输入要绑定的域名，如 shop.yourdomain.com" :disabled="busy" style="width:100%;padding:10px 12px;border:1px solid var(--x-line-strong,#d1d5db);border-radius:10px;font-size:13px;background:transparent;" @keyup.enter="submitBindDomain" /><button class="check" type="button" :disabled="busy || !domainInput.trim()" @click="submitBindDomain">{{busy ? t(24) : '绑定域名并生成 DNS'}}</button></div></template>
 <template v-else><div class="row"><Globe2/>{{domain}}<Check/></div><div class="row">{{t(35)}}<b>{{listed.length}}</b></div></template>
 <p v-if="note" role="status">{{note}}</p>
 </div>
