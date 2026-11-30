@@ -116,21 +116,48 @@ onUnmounted(() => { generation++; clearTimeout(timer); clearTimeout(copyTimer) }
             </template>
             <template v-else><span class="text-muted-foreground">{{ t('admin.orders.guestLabel') }}</span><div class="mt-1 break-all">{{ row.buyer.guest_email || '-' }}</div></template>
           </TableCell>
-          <TableCell class="min-w-64 max-w-96 px-4 align-top">
-            <div v-if="row.content" class="space-y-2">
-              <pre class="max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded-xl border border-border bg-muted/40 p-3 font-mono text-xs">{{ row.content }}</pre>
-              <Button size="xs" variant="outline" @click="copy(row.content, row.key)"><Copy class="size-3" />{{ copied === row.key ? t('issuedCards.copied') : t('admin.common.copy') }}</Button>
-              <div v-for="(up, idx) in (states[row.order.id]?.upstreamCodes || [])" :key="`${row.key}-up-${idx}`" class="space-y-1.5 rounded-xl border border-amber-200/80 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/30 p-2.5 text-xs">
-                <div v-if="up.rawCode && up.rawCode !== row.content" class="space-y-1">
-                  <div class="text-[11px] font-medium text-amber-700 dark:text-amber-300">上游原码</div>
-                  <div class="break-all font-mono text-foreground">{{ up.rawCode }}</div>
-                  <Button size="xs" variant="outline" @click="copy(up.rawCode, `${row.key}-raw-${idx}`)"><Copy class="size-3" />{{ copied === `${row.key}-raw-${idx}` ? t('issuedCards.copied') : '复制原码' }}</Button>
+          <TableCell class="min-w-72 max-w-[420px] px-4 align-top">
+            <div v-if="row.content" class="space-y-1.5">
+              <div class="flex items-start justify-between gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5">
+                <div class="min-w-0 flex-1">
+                  <div v-if="states[row.order.id]?.upstreamCodes?.length" class="text-[10px] font-medium text-muted-foreground mb-0.5">客户核销码</div>
+                  <pre class="max-h-24 overflow-y-auto whitespace-pre-wrap break-all font-mono text-[11px] leading-snug text-foreground">{{ row.content }}</pre>
                 </div>
-                <div v-if="up.orderNo" class="space-y-1">
-                  <div class="text-[11px] font-medium text-muted-foreground">上游单号</div>
-                  <div class="break-all font-mono text-[11px] text-muted-foreground">{{ up.orderNo }}</div>
-                </div>
+                <button
+                  type="button"
+                  class="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-border/70 bg-background px-2 text-[11px] text-muted-foreground hover:border-border hover:text-foreground"
+                  @click="copy(row.content, row.key)"
+                >
+                  <Copy class="size-3" />{{ copied === row.key ? t('issuedCards.copied') : t('admin.common.copy') }}
+                </button>
               </div>
+              <template v-for="(up, idx) in (states[row.order.id]?.upstreamCodes || [])" :key="`${row.key}-up-${idx}`">
+                <div v-if="up.rawCode && up.rawCode !== row.content" class="flex items-start justify-between gap-2 rounded-lg border border-amber-200/80 dark:border-amber-800/70 bg-amber-50/60 dark:bg-amber-950/30 px-2.5 py-1.5">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-[10px] font-medium text-amber-700 dark:text-amber-300 mb-0.5">上游原码</div>
+                    <div class="break-all font-mono text-[11px] leading-snug text-foreground">{{ up.rawCode }}</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-200 dark:border-amber-800 bg-background/80 px-2 text-[11px] text-amber-700 dark:text-amber-300 hover:bg-background"
+                    @click="copy(up.rawCode, `${row.key}-raw-${idx}`)"
+                  >
+                    <Copy class="size-3" />{{ copied === `${row.key}-raw-${idx}` ? t('issuedCards.copied') : '原码' }}
+                  </button>
+                </div>
+                <div v-if="up.orderNo" class="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-2.5 py-1">
+                  <div class="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" :title="up.orderNo">
+                    <span class="mr-1 font-sans text-[10px]">单号:</span>{{ up.orderNo }}
+                  </div>
+                  <button
+                    type="button"
+                    class="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-border/60 bg-background px-1.5 text-[10px] text-muted-foreground hover:text-foreground"
+                    @click="copy(up.orderNo, `${row.key}-no-${idx}`)"
+                  >
+                    <Copy class="size-2.5" />{{ copied === `${row.key}-no-${idx}` ? '已复制' : '复制' }}
+                  </button>
+                </div>
+              </template>
             </div>
             <span v-else class="text-xs text-muted-foreground">{{ t('issuedCards.noContent') }}</span>
           </TableCell>
