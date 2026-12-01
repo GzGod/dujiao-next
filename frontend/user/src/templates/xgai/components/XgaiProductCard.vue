@@ -1,5 +1,7 @@
 <template>
   <article ref="card" class="xpc" :class="[gptTier ? `xpc--tier-${gptTier}` : '', { 'xpc--featured': featured, 'xpc--disabled': soldOut }]" tabindex="0" :aria-label="title" @pointermove="moveLight" @pointerleave="onLeave" @mouseenter="onEnter" @focusin="glassActive=true" @focusout="leaveFocus" @keydown.enter.self="openPreview" @click="openPreview">
+    <span v-if="gptTier" class="xpc__bg-fx" aria-hidden="true" />
+    <canvas v-if="gptTier === 'pro200' || gptTier === 'pro500'" ref="bgCanvas" class="xpc__bg-canvas" aria-hidden="true" />
     <span v-if="gptTier" class="xpc__spot" aria-hidden="true" />
     <Transition v-else name="glass-light"><GlassSurface v-if="glassActive" :radius="20" :intensity=".42" /></Transition>
     <span v-if="featured" class="xpc__badge">{{ t('xgai.card.popular') }}</span>
@@ -62,12 +64,15 @@ const emit = defineEmits<{ open: [slug: string]; buy: [product: any, source?: HT
 const card = ref<HTMLElement | null>(null)
 const btnCanvas = ref<HTMLCanvasElement | null>(null)
 const elecCanvas = ref<HTMLCanvasElement | null>(null)
+const bgCanvas = ref<HTMLCanvasElement | null>(null)
 const glassActive=ref(false)
 let pixelRaf = 0
 let pixelHover = false
 let pixelTiles: Array<{ x: number; y: number; size: number; color: string; phase: number; speed: number; maxAlpha: number }> = []
 let elecRaf = 0
 let elecHover = false
+let bgRaf = 0
+let bgHover = false
 
 const gptTier = computed(() => {
   const s = title.value
@@ -249,13 +254,59 @@ const stopElectric = () => {
   if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height)
 }
 
-const onEnter = () => { glassActive.value = true; startBtnPixels(); startElectric() }
-const onLeave = () => { glassActive.value = false; resetLight(); stopBtnPixels(); stopElectric() }
+const startCardBg = () => {
+  if (gptTier.value !== 'pro200' && gptTier.value !== 'pro500') return
+  const canvas = bgCanvas.value
+  if (!canvas || !card.value) return
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const r = card.value.getBoundingClientRect()
+  canvas.width = Math.max(1, Math.floor(r.width))
+  canvas.height = Math.max(1, Math.floor(r.height))
+  const is500 = gptTier.value === 'pro500'
+  const palette = is500 ? ['#38bdf8', '#818cf8', '#bae6fd'] : ['#6366f1', '#818cf8', '#a5b4fc']
+  const stars = Array.from({ length: is500 ? 28 : 16 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    vy: -(0.25 + Math.random() * (is500 ? 0.65 : 0.4)),
+    size: is500 ? 2 + Math.random() * 2.5 : 1.8 + Math.random() * 1.8,
+    phase: Math.random() * Math.PI * 2,
+    color: palette[Math.floor(Math.random() * palette.length)] || '#38bdf8',
+  }))
+  bgHover = true
+  const draw = () => {
+    if (!bgHover) return
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    for (const s of stars) {
+      s.y += s.vy
+      s.phase += 0.06
+      if (s.y < -4) { s.y = canvas.height + 4; s.x = Math.random() * canvas.width }
+      ctx.globalAlpha = ((Math.sin(s.phase) + 1) / 2) * (is500 ? 0.5 : 0.34)
+      ctx.fillStyle = s.color
+      ctx.fillRect(s.x, s.y, s.size, s.size)
+    }
+    bgRaf = requestAnimationFrame(draw)
+  }
+  cancelAnimationFrame(bgRaf)
+  draw()
+}
+
+const stopCardBg = () => {
+  bgHover = false
+  cancelAnimationFrame(bgRaf)
+  const canvas = bgCanvas.value
+  const ctx = canvas?.getContext('2d')
+  if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height)
+}
+
+const onEnter = () => { glassActive.value = true; startBtnPixels(); startElectric(); startCardBg() }
+const onLeave = () => { glassActive.value = false; resetLight(); stopBtnPixels(); stopElectric(); stopCardBg() }
 const leaveFocus=(event:FocusEvent)=>{
  if(card.value?.contains(event.relatedTarget as Node))return
  glassActive.value=false
  stopBtnPixels()
  stopElectric()
+ stopCardBg()
 }
 const tiltByTier: Record<string, number> = { go: 2, plus: 3.5, pro100: 4.5, pro200: 5.5, pro500: 6.5 }
 let lightFrame=0
@@ -280,7 +331,7 @@ const moveLight=(event:PointerEvent)=>{
  })
 }
 const resetLight=()=>{cancelAnimationFrame(lightFrame);lightFrame=0;const el=card.value;if(!el)return;el.style.removeProperty('--glass-x');el.style.removeProperty('--glass-y');el.style.removeProperty('transform')}
-onBeforeUnmount(()=>{cancelAnimationFrame(lightFrame); stopBtnPixels(); stopElectric()})
+onBeforeUnmount(()=>{cancelAnimationFrame(lightFrame); stopBtnPixels(); stopElectric(); stopCardBg()})
 const openPreview = () => {
   if (document.querySelector('dialog[open], [aria-modal="true"]')) return
   emit('buy', props.product, card.value || undefined)
@@ -565,6 +616,44 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
 .xpc--tier-pro200 { --tier-accent: #6366f1; --tier-shadow: rgba(99, 102, 241, 0.4); --tier-spot: rgba(99, 102, 241, 0.22); }
 .xpc--tier-pro500 { --tier-accent: #0ea5e9; --tier-shadow: rgba(14, 165, 233, 0.46); --tier-spot: rgba(14, 165, 233, 0.24); }
 
+.xpc__bg-fx {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 320ms ease;
+  background:
+    radial-gradient(circle at 20% 20%, var(--tier-spot, rgba(14, 165, 233, 0.16)), transparent 55%),
+    radial-gradient(circle at 80% 80%, var(--tier-spot, rgba(14, 165, 233, 0.14)), transparent 55%);
+  background-size: 160% 160%;
+}
+.xpc__bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+.xpc--tier-go:hover .xpc__bg-fx,
+.xpc--tier-plus:hover .xpc__bg-fx,
+.xpc--tier-pro100:hover .xpc__bg-fx,
+.xpc--tier-pro200:hover .xpc__bg-fx,
+.xpc--tier-pro500:hover .xpc__bg-fx {
+  opacity: 1;
+  animation: xpc-aurora-drift 4.5s ease-in-out infinite alternate;
+}
+.xpc--tier-pro200:hover .xpc__bg-canvas,
+.xpc--tier-pro500:hover .xpc__bg-canvas { opacity: 1; }
+@keyframes xpc-aurora-drift {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 100%; }
+}
 .xpc__spot {
   position: absolute;
   inset: 0;
@@ -595,7 +684,45 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
 .xpc--tier-plus:hover .xpc__spot,
 .xpc--tier-pro100:hover .xpc__spot,
 .xpc--tier-pro200:hover .xpc__spot,
-.xpc--tier-pro500:hover .xpc__spot { opacity: 1; }
+.xpc--tier-pro500:hover .xpc__bg-fx {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 320ms ease;
+  background:
+    radial-gradient(circle at 20% 20%, var(--tier-spot, rgba(14, 165, 233, 0.16)), transparent 55%),
+    radial-gradient(circle at 80% 80%, var(--tier-spot, rgba(14, 165, 233, 0.14)), transparent 55%);
+  background-size: 160% 160%;
+}
+.xpc__bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+.xpc--tier-go:hover .xpc__bg-fx,
+.xpc--tier-plus:hover .xpc__bg-fx,
+.xpc--tier-pro100:hover .xpc__bg-fx,
+.xpc--tier-pro200:hover .xpc__bg-fx,
+.xpc--tier-pro500:hover .xpc__bg-fx {
+  opacity: 1;
+  animation: xpc-aurora-drift 4.5s ease-in-out infinite alternate;
+}
+.xpc--tier-pro200:hover .xpc__bg-canvas,
+.xpc--tier-pro500:hover .xpc__bg-canvas { opacity: 1; }
+@keyframes xpc-aurora-drift {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 100%; }
+}
+.xpc__spot { opacity: 1; }
 .xpc--tier-go:hover::after,
 .xpc--tier-plus:hover::after,
 .xpc--tier-pro100:hover::after,
