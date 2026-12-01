@@ -1,9 +1,17 @@
 <template>
-  <article ref="card" class="xpc" :class="{ 'xpc--featured': featured, 'xpc--disabled': soldOut }" tabindex="0" :aria-label="title" @pointermove="moveLight" @pointerleave="glassActive=false; resetLight()" @mouseenter="glassActive=true" @focusin="glassActive=true" @focusout="leaveFocus" @keydown.enter.self="openPreview" @click="openPreview">
+  <article ref="card" class="xpc" :class="[gptTier ? `xpc--tier-${gptTier}` : '', { 'xpc--featured': featured, 'xpc--disabled': soldOut }]" tabindex="0" :aria-label="title" @pointermove="moveLight" @pointerleave="onLeave" @mouseenter="onEnter" @focusin="glassActive=true" @focusout="leaveFocus" @keydown.enter.self="openPreview" @click="openPreview">
     <Transition name="glass-light"><GlassSurface v-if="glassActive" :radius="20" :intensity=".42" /></Transition>
     <span v-if="featured" class="xpc__badge">{{ t('xgai.card.popular') }}</span>
     <div class="xpc__brand">
       <span class="xpc__icon" :class="[`xpc__icon--${brand}`, { 'xpc__icon--artwork': productArtworkUrl(product) }]">
+        <svg v-if="gptTier === 'pro500'" class="xpc__rays" viewBox="0 0 120 120" aria-hidden="true">
+          <g stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="2 4.5" stroke-linecap="round">
+            <line x1="60" y1="6" x2="60" y2="26"/><line x1="60" y1="94" x2="60" y2="114"/>
+            <line x1="6" y1="60" x2="26" y2="60"/><line x1="94" y1="60" x2="114" y2="60"/>
+            <line x1="22" y1="22" x2="36" y2="36"/><line x1="84" y1="84" x2="98" y2="98"/>
+            <line x1="98" y1="22" x2="84" y2="36"/><line x1="36" y1="84" x2="22" y2="98"/>
+          </g>
+        </svg>
         <img v-if="logo" :src="logo" alt="" />
         <span v-else>{{ title.slice(0, 1) }}</span>
       </span>
@@ -22,9 +30,14 @@
     <p v-if="official" class="xpc__save">{{ t('xgai.card.save', { amount: official.savingCny }) }}</p>
     <p v-else class="xpc__save xpc__save--muted">{{ stockText }}</p>
 
-    <button type="button" class="xpc__cta" :disabled="soldOut" @click.stop="openPreview">
-      {{ soldOut ? t('xg.stock.out') : t('xgai.card.choose') }} <ArrowRight />
-    </button>
+    <div class="xpc__cta-wrap">
+      <span v-if="gptTier === 'pro200' || gptTier === 'pro500'" class="xpc__cta-pulse" aria-hidden="true" />
+      <button type="button" class="xpc__cta" :disabled="soldOut" @click.stop="openPreview">
+        <canvas v-if="gptTier === 'pro200' || gptTier === 'pro500'" ref="btnCanvas" class="xpc__btn-canvas" aria-hidden="true" />
+        <span class="xpc__cta-label">{{ soldOut ? t('xg.stock.out') : t('xgai.card.choose') }}</span>
+        <ArrowRight class="xpc__cta-arrow" />
+      </button>
+    </div>
   </article>
 
 </template>
@@ -45,10 +58,82 @@ const props = defineProps<{ product: any; featured?: boolean }>()
 const emit = defineEmits<{ open: [slug: string]; buy: [product: any, source?: HTMLElement] }>()
 
 const card = ref<HTMLElement | null>(null)
+const btnCanvas = ref<HTMLCanvasElement | null>(null)
 const glassActive=ref(false)
+let pixelRaf = 0
+let pixelHover = false
+let pixelTiles: Array<{ x: number; y: number; size: number; color: string; phase: number; speed: number; maxAlpha: number }> = []
+
+const gptTier = computed(() => {
+  const s = title.value
+  if (/pro\s*500/i.test(s)) return 'pro500'
+  if (/pro\s*200/i.test(s)) return 'pro200'
+  if (/pro\s*100/i.test(s)) return 'pro100'
+  if (/gpt\s*plus/i.test(s)) return 'plus'
+  if (/gpt\s*go/i.test(s)) return 'go'
+  return ''
+})
+
+const startBtnPixels = () => {
+  if (gptTier.value !== 'pro200' && gptTier.value !== 'pro500') return
+  const canvas = btnCanvas.value
+  if (!canvas || !canvas.parentElement) return
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const r = canvas.parentElement.getBoundingClientRect()
+  canvas.width = Math.max(1, Math.floor(r.width))
+  canvas.height = Math.max(1, Math.floor(r.height))
+  const is500 = gptTier.value === 'pro500'
+  const palette = is500 ? ['#bae6fd', '#7dd3fc', '#ffffff', '#c7d2fe'] : ['#c7d2fe', '#e0e7ff', '#ffffff']
+  pixelTiles = []
+  const size = 4, gap = 2
+  const cols = Math.ceil(canvas.width / (size + gap))
+  const rows = Math.ceil(canvas.height / (size + gap))
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      if (Math.random() < (is500 ? 0.36 : 0.22)) {
+        pixelTiles.push({
+          x: col * (size + gap) + 1,
+          y: row * (size + gap) + 1,
+          size,
+          color: palette[Math.floor(Math.random() * palette.length)] || '#ffffff',
+          phase: Math.random() * Math.PI * 2,
+          speed: (is500 ? 0.14 : 0.08) + Math.random() * 0.1,
+          maxAlpha: is500 ? 0.45 : 0.26,
+        })
+      }
+    }
+  }
+  pixelHover = true
+  const draw = () => {
+    if (!pixelHover) return
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    for (const tile of pixelTiles) {
+      tile.phase += tile.speed
+      ctx.globalAlpha = Math.pow((Math.sin(tile.phase) + 1) / 2, 2) * tile.maxAlpha
+      ctx.fillStyle = tile.color
+      ctx.fillRect(tile.x, tile.y, tile.size, tile.size)
+    }
+    pixelRaf = requestAnimationFrame(draw)
+  }
+  cancelAnimationFrame(pixelRaf)
+  draw()
+}
+
+const stopBtnPixels = () => {
+  pixelHover = false
+  cancelAnimationFrame(pixelRaf)
+  const canvas = btnCanvas.value
+  const ctx = canvas?.getContext('2d')
+  if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height)
+}
+
+const onEnter = () => { glassActive.value = true; startBtnPixels() }
+const onLeave = () => { glassActive.value = false; resetLight(); stopBtnPixels() }
 const leaveFocus=(event:FocusEvent)=>{
  if(card.value?.contains(event.relatedTarget as Node))return
  glassActive.value=false
+ stopBtnPixels()
 }
 let lightFrame=0
 const moveLight=(event:PointerEvent)=>{
@@ -57,7 +142,7 @@ const moveLight=(event:PointerEvent)=>{
  lightFrame=requestAnimationFrame(()=>{lightFrame=0;const el=card.value;if(!el)return;const r=el.getBoundingClientRect();el.style.setProperty('--glass-x',`${x-r.left}px`);el.style.setProperty('--glass-y',`${y-r.top}px`)})
 }
 const resetLight=()=>{cancelAnimationFrame(lightFrame);lightFrame=0;card.value?.style.removeProperty('--glass-x');card.value?.style.removeProperty('--glass-y')}
-onBeforeUnmount(()=>cancelAnimationFrame(lightFrame))
+onBeforeUnmount(()=>{cancelAnimationFrame(lightFrame); stopBtnPixels()})
 const openPreview = () => {
   if (document.querySelector('dialog[open], [aria-modal="true"]')) return
   emit('buy', props.product, card.value || undefined)
@@ -279,4 +364,160 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
   background: var(--x-blue);
 }
 .xpc__cta:disabled { cursor: not-allowed; }
+
+/* ===== 5-Tier GPT Hover Motion Hierarchy ===== */
+.xpc__cta-wrap {
+  position: relative;
+  margin-top: auto;
+  width: 100%;
+}
+.xpc__save + .xpc__cta-wrap { margin-top: 20px; }
+.xpc__cta {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+}
+.xpc__cta-label, .xpc__cta-arrow { position: relative; z-index: 2; }
+.xpc__cta-arrow { transition: transform 220ms var(--x-ease); }
+.xpc__btn-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.xpc__cta::before {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: -60%;
+  width: 52%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+  transform: skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.xpc__cta-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--x-r-pill);
+  border: 2px solid var(--tier-accent, #0ea5e9);
+  opacity: 0;
+  pointer-events: none;
+}
+.xpc__rays {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 92px; height: 92px;
+  transform: translate(-50%, -50%) scale(0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 280ms ease, transform 380ms cubic-bezier(.22, 1, .36, 1);
+  animation: xpc-galaxy-spin 8s linear infinite;
+}
+.xpc--tier-pro500:hover .xpc__rays { opacity: 0.9; transform: translate(-50%, -50%) scale(1); }
+
+/* Tier tokens */
+.xpc--tier-go { --tier-accent: #64748b; --tier-shadow: rgba(100, 116, 139, 0.25); }
+.xpc--tier-plus { --tier-accent: #10b981; --tier-shadow: rgba(16, 185, 129, 0.34); }
+.xpc--tier-pro100 { --tier-accent: #c026d3; --tier-shadow: rgba(192, 38, 211, 0.36); }
+.xpc--tier-pro200 { --tier-accent: #6366f1; --tier-shadow: rgba(99, 102, 241, 0.4); }
+.xpc--tier-pro500 { --tier-accent: #0ea5e9; --tier-shadow: rgba(14, 165, 233, 0.46); }
+
+.xpc--tier-go:hover,
+.xpc--tier-plus:hover,
+.xpc--tier-pro100:hover,
+.xpc--tier-pro200:hover,
+.xpc--tier-pro500:hover {
+  border-color: var(--tier-accent);
+  box-shadow: 0 18px 38px -16px var(--tier-shadow);
+}
+.xpc--tier-plus:hover .xpc__price strong,
+.xpc--tier-pro100:hover .xpc__price strong,
+.xpc--tier-pro200:hover .xpc__price strong,
+.xpc--tier-pro500:hover .xpc__price strong {
+  color: var(--tier-accent);
+}
+
+/* LV.1 Go */
+.xpc--tier-go:hover .xpc__cta:not(:disabled) {
+  background: #334155;
+  border-color: #334155;
+  color: #fff;
+}
+.xpc--tier-go:hover .xpc__cta-arrow { transform: translateX(4px); }
+
+/* LV.2 Plus */
+.xpc--tier-plus:hover .xpc__cta:not(:disabled) {
+  background: linear-gradient(90deg, #059669, #10b981);
+  border-color: transparent;
+  color: #fff;
+  transform: scale(1.015);
+  box-shadow: 0 8px 20px -6px rgba(16, 185, 129, 0.55);
+}
+.xpc--tier-plus:hover .xpc__cta::before { opacity: 1; animation: xpc-shimmer 1.5s ease-in-out infinite; }
+.xpc--tier-plus:hover .xpc__cta-arrow { animation: xpc-arrow-nudge .85s ease-in-out infinite; }
+
+/* LV.3 Pro 100 */
+.xpc--tier-pro100:hover .xpc__cta:not(:disabled) {
+  background: linear-gradient(90deg, #a21caf, #db2777);
+  border-color: transparent;
+  color: #fff;
+  animation: xpc-btn-breathe 1.05s ease-in-out infinite;
+  box-shadow: 0 10px 24px -6px rgba(217, 70, 239, 0.55);
+}
+.xpc--tier-pro100:hover .xpc__cta::before { opacity: 1; animation: xpc-shimmer 1.1s ease-in-out infinite; }
+.xpc--tier-pro100:hover .xpc__cta-arrow { animation: xpc-arrow-rush .68s ease-in-out infinite; }
+
+/* LV.4 Pro 200 */
+.xpc--tier-pro200:hover .xpc__cta:not(:disabled) {
+  background: linear-gradient(90deg, #4f46e5, #7c3aed);
+  border-color: transparent;
+  color: #fff;
+  animation: xpc-btn-eager .8s ease-in-out infinite;
+  box-shadow: 0 12px 28px -6px rgba(99, 102, 241, 0.6);
+}
+.xpc--tier-pro200:hover .xpc__btn-canvas { opacity: 1; }
+.xpc--tier-pro200:hover .xpc__cta-pulse { animation: xpc-ring-out 1.2s cubic-bezier(0, .5, .5, 1) infinite; }
+.xpc--tier-pro200:hover .xpc__cta-arrow { animation: xpc-arrow-rush .52s ease-in-out infinite; }
+
+/* LV.5 Pro 500 */
+.xpc--tier-pro500:hover .xpc__cta:not(:disabled) {
+  background: linear-gradient(90deg, #0284c7, #4f46e5, #0ea5e9);
+  background-size: 200% 100%;
+  border-color: transparent;
+  color: #fff;
+  animation: xpc-btn-restless .58s ease-in-out infinite, xpc-grad-flow 2s linear infinite;
+  box-shadow: 0 12px 30px -4px rgba(14, 165, 233, 0.65);
+}
+.xpc--tier-pro500:hover .xpc__btn-canvas { opacity: 1; }
+.xpc--tier-pro500:hover .xpc__cta-pulse { animation: xpc-ring-out .9s cubic-bezier(0, .5, .5, 1) infinite; }
+.xpc--tier-pro500:hover .xpc__cta-arrow { animation: xpc-arrow-turbo .42s ease-in-out infinite; }
+
+@keyframes xpc-galaxy-spin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes xpc-grad-flow { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+@keyframes xpc-shimmer { 0% { left: -60%; } 100% { left: 135%; } }
+@keyframes xpc-arrow-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+@keyframes xpc-arrow-rush { 0%, 100% { transform: translateX(0); } 45% { transform: translateX(8px); } }
+@keyframes xpc-arrow-turbo { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(10px) scale(1.15); } }
+@keyframes xpc-btn-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.028); } }
+@keyframes xpc-btn-eager {
+  0%, 100% { transform: scale(1) translateY(0); }
+  35% { transform: scale(1.032) translateY(-1.5px); }
+  65% { transform: scale(1.015) translateY(0.5px); }
+}
+@keyframes xpc-btn-restless {
+  0%, 100% { transform: scale(1.02) translate(0, 0); }
+  20% { transform: scale(1.038) translate(-1px, -1px); }
+  40% { transform: scale(1.025) translate(1.2px, 0.5px); }
+  60% { transform: scale(1.04) translate(-0.8px, 0.8px); }
+  80% { transform: scale(1.028) translate(1px, -0.8px); }
+}
+@keyframes xpc-ring-out {
+  0% { transform: scale(1); opacity: 0.65; }
+  100% { transform: scale(1.07, 1.38); opacity: 0; }
+}
 </style>
