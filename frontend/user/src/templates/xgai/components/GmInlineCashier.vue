@@ -79,12 +79,15 @@ const chainLogoUrl=(value:string)=>{
     op: '/images/payments/chains/optimism.png',
     solana: '/images/payments/chains/solana.png',
     sol: '/images/payments/chains/solana.png',
+    monad: '/images/payments/chains/monad.jpg',
+    hyperevm: '/images/payments/chains/hyperevm.jpg',
+    plasma: '/images/payments/chains/plasma.jpg',
   }
   return map[k] || ''
 }
 const tokens=computed(()=>assets.value.find(a=>a.network===network.value)?.tokens || [])
 const auth=()=>props.guest?{email:props.email,order_password:props.password}:undefined
-const networkName=(n:string)=>({binance:'BNB Smart Chain',bsc:'BNB Smart Chain',base:'Base',ethereum:'Ethereum',eth:'Ethereum',tron:'TRON',polygon:'Polygon',arbitrum:'Arbitrum',optimism:'Optimism'}[n] || n)
+const networkName=(n:string)=>({binance:'BNB Smart Chain',bsc:'BNB Smart Chain',base:'Base',ethereum:'Ethereum',eth:'Ethereum',tron:'TRON',polygon:'Polygon',arbitrum:'Arbitrum',optimism:'Optimism',monad:'Monad',hyperevm:'HyperEVM',plasma:'Plasma'}[n] || n)
 const apply=async(data:any)=>{
  assets.value=(data.supported_assets || []).map((a:any)=>({...a,tokens:(a.tokens||[]).filter((v:string)=>['USDT','USDC'].includes(v))})).filter((a:any)=>a.tokens.length)
  if (disposed) return
