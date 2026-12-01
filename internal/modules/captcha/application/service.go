@@ -122,6 +122,22 @@ func (s *Service) Verify(scene string, payload contract.VerifyPayload, clientIP 
 		return nil
 	}
 
+	return s.verifyWithSetting(setting, payload, clientIP)
+}
+
+// VerifyForced 强制校验验证码（忽略 scene 开关，用于短时间高频下单等风控触发场景）。
+func (s *Service) VerifyForced(payload contract.VerifyPayload, clientIP string) error {
+	setting, err := s.getSetting()
+	if err != nil {
+		return err
+	}
+	if setting.Provider == constants.CaptchaProviderNone || setting.Provider == "" {
+		return nil
+	}
+	return s.verifyWithSetting(setting, payload, clientIP)
+}
+
+func (s *Service) verifyWithSetting(setting settingssecurity.CaptchaSetting, payload contract.VerifyPayload, clientIP string) error {
 	switch setting.Provider {
 	case constants.CaptchaProviderImage:
 		captchaID := strings.TrimSpace(payload.CaptchaID)

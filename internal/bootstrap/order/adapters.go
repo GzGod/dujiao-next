@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
+	"time"
 
 	paymentapp "github.com/dujiao-next/internal/modules/payment/application"
 	paymentcontract "github.com/dujiao-next/internal/modules/payment/contract"
@@ -411,9 +413,52 @@ type orderGuestCreateCaptchaAdapter struct {
 	captcha *captchaapp.Service
 }
 
+var (
+	guestOrderAttemptMu    sync.Mutex
+	guestOrderAttemptsByIP = make(map[string][]time.Time)
+)
+
+const (
+	guestOrderCaptchaWindow    = 10 * time.Minute
+	guestOrderCaptchaThreshold = 5
+)
+
 func (a orderGuestCreateCaptchaAdapter) VerifyGuestCreateOrder(payload captchahttp.CaptchaPayloadRequest, clientIP string) error {
 	if a.captcha == nil {
 		return nil
+	}
+	ip := strings.TrimSpace(clientIP)
+	if ip == "" {
+		ip = "unknown"
+	}
+	now := time.Now()
+	cutoff := now.Add(-guestOrderCaptchaWindow)
+
+	guestOrderAttemptMu.Lock()
+	prev := guestOrderAttemptsByIP[ip]
+	kept := prev[:0]
+	for _, ts := range prev {
+		if ts.After(cutoff) {
+			kept = append(kept, ts)
+		}
+	}
+	recentCount := len(kept)
+	if recentCount < guestOrderCaptchaThreshold {
+		kept = append(kept, now)
+	}
+	guestOrderAttemptsByIP[ip] = kept
+	// Prevent unbounded map growth
+	if len(guestOrderAttemptsByIP) > 4096 {
+		for k, list := range guestOrderAttemptsByIP {
+			if len(list) == 0 || !list[len(list)-1].After(cutoff) {
+				delete(guestOrderAttemptsByIP, k)
+			}
+		}
+	}
+	guestOrderAttemptMu.Unlock()
+
+	if recentCount >= guestOrderCaptchaThreshold {
+		return mapOrderTransportError(a.captcha.VerifyForced(payload.ToCaptchaPayload(), clientIP))
 	}
 	return mapOrderTransportError(a.captcha.Verify(constants.CaptchaSceneGuestCreateOrder, payload.ToCaptchaPayload(), clientIP))
 }

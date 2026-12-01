@@ -558,9 +558,10 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
 
   const captchaConfig = computed(() => appStore.config?.captcha || null)
   const captchaProvider = computed(() => String(captchaConfig.value?.provider || 'none'))
+  const guestCaptchaTriggered = ref(false)
   const guestCaptchaEnabled = computed(() => {
-    if (!isGuestCheckout.value) return false
-    return !!captchaConfig.value?.scenes?.guest_create_order && captchaProvider.value !== 'none'
+    if (!isGuestCheckout.value || captchaProvider.value === 'none') return false
+    return !!captchaConfig.value?.scenes?.guest_create_order || guestCaptchaTriggered.value
   })
   const guestTurnstileSiteKey = computed(() => String(captchaConfig.value?.turnstile?.site_key || ''))
 
@@ -881,7 +882,16 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
         : `guest=1&order_no=${encodeURIComponent(responseData.order_no)}`
       router.push(`/pay?${query}`)
     } catch (err: any) {
-      error.value = err.message || t('checkout.errors.submitFailed')
+      const errMsg = String(err?.message || '')
+      const errCode = Number(err?.response?.data?.error_code || err?.response?.data?.code || 0)
+      if (
+        isGuestCheckout.value &&
+        captchaProvider.value !== 'none' &&
+        (errCode === 400102 || errCode === 400103 || /验证码|captcha/i.test(errMsg))
+      ) {
+        guestCaptchaTriggered.value = true
+      }
+      error.value = errMsg || t('checkout.errors.submitFailed')
       if (guestCaptchaEnabled.value && captchaProvider.value === 'image') {
         guestImageCaptchaRef.value?.refresh()
       }
