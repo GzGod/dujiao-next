@@ -1,6 +1,7 @@
 <template>
   <article ref="card" class="xpc" :class="[gptTier ? `xpc--tier-${gptTier}` : '', { 'xpc--featured': featured, 'xpc--disabled': soldOut }]" tabindex="0" :aria-label="title" @pointermove="moveLight" @pointerleave="onLeave" @mouseenter="onEnter" @focusin="glassActive=true" @focusout="leaveFocus" @keydown.enter.self="openPreview" @click="openPreview">
-    <Transition name="glass-light"><GlassSurface v-if="glassActive" :radius="20" :intensity=".42" /></Transition>
+    <span v-if="gptTier" class="xpc__spot" aria-hidden="true" />
+    <Transition v-else name="glass-light"><GlassSurface v-if="glassActive" :radius="20" :intensity=".42" /></Transition>
     <span v-if="featured" class="xpc__badge">{{ t('xgai.card.popular') }}</span>
     <div class="xpc__brand">
       <span class="xpc__icon" :class="[`xpc__icon--${brand}`, { 'xpc__icon--artwork': productArtworkUrl(product) }]">
@@ -256,13 +257,29 @@ const leaveFocus=(event:FocusEvent)=>{
  stopBtnPixels()
  stopElectric()
 }
+const tiltByTier: Record<string, number> = { go: 2, plus: 3.5, pro100: 4.5, pro200: 5.5, pro500: 6.5 }
 let lightFrame=0
 const moveLight=(event:PointerEvent)=>{
  if(event.pointerType==='touch'||lightFrame)return
  const x=event.clientX,y=event.clientY
- lightFrame=requestAnimationFrame(()=>{lightFrame=0;const el=card.value;if(!el)return;const r=el.getBoundingClientRect();el.style.setProperty('--glass-x',`${x-r.left}px`);el.style.setProperty('--glass-y',`${y-r.top}px`)})
+ lightFrame=requestAnimationFrame(()=>{
+   lightFrame=0
+   const el=card.value
+   if(!el)return
+   const r=el.getBoundingClientRect()
+   const lx = x - r.left
+   const ly = y - r.top
+   el.style.setProperty('--glass-x',`${lx}px`)
+   el.style.setProperty('--glass-y',`${ly}px`)
+   const maxTilt = tiltByTier[gptTier.value] || 0
+   if (maxTilt > 0) {
+     const rx = ((0.5 - ly / r.height) * maxTilt).toFixed(2)
+     const ry = ((lx / r.width - 0.5) * maxTilt).toFixed(2)
+     el.style.transform = `perspective(900px) translateY(-5px) rotateX(${rx}deg) rotateY(${ry}deg)`
+   }
+ })
 }
-const resetLight=()=>{cancelAnimationFrame(lightFrame);lightFrame=0;card.value?.style.removeProperty('--glass-x');card.value?.style.removeProperty('--glass-y')}
+const resetLight=()=>{cancelAnimationFrame(lightFrame);lightFrame=0;const el=card.value;if(!el)return;el.style.removeProperty('--glass-x');el.style.removeProperty('--glass-y');el.style.removeProperty('transform')}
 onBeforeUnmount(()=>{cancelAnimationFrame(lightFrame); stopBtnPixels(); stopElectric()})
 const openPreview = () => {
   if (document.querySelector('dialog[open], [aria-modal="true"]')) return
@@ -542,11 +559,56 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
 .xpc--tier-pro500:hover .xpc__rays { opacity: 0.9; transform: translate(-50%, -50%) scale(1); }
 
 /* Tier tokens */
-.xpc--tier-go { --tier-accent: #64748b; --tier-shadow: rgba(100, 116, 139, 0.25); }
-.xpc--tier-plus { --tier-accent: #10b981; --tier-shadow: rgba(16, 185, 129, 0.34); }
-.xpc--tier-pro100 { --tier-accent: #c026d3; --tier-shadow: rgba(192, 38, 211, 0.36); }
-.xpc--tier-pro200 { --tier-accent: #6366f1; --tier-shadow: rgba(99, 102, 241, 0.4); }
-.xpc--tier-pro500 { --tier-accent: #0ea5e9; --tier-shadow: rgba(14, 165, 233, 0.46); }
+.xpc--tier-go { --tier-accent: #64748b; --tier-shadow: rgba(100, 116, 139, 0.25); --tier-spot: rgba(100, 116, 139, 0.14); }
+.xpc--tier-plus { --tier-accent: #10b981; --tier-shadow: rgba(16, 185, 129, 0.34); --tier-spot: rgba(16, 185, 129, 0.18); }
+.xpc--tier-pro100 { --tier-accent: #c026d3; --tier-shadow: rgba(192, 38, 211, 0.36); --tier-spot: rgba(192, 38, 211, 0.18); }
+.xpc--tier-pro200 { --tier-accent: #6366f1; --tier-shadow: rgba(99, 102, 241, 0.4); --tier-spot: rgba(99, 102, 241, 0.22); }
+.xpc--tier-pro500 { --tier-accent: #0ea5e9; --tier-shadow: rgba(14, 165, 233, 0.46); --tier-spot: rgba(14, 165, 233, 0.24); }
+
+.xpc__spot {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 240ms ease;
+  background: radial-gradient(280px circle at var(--glass-x, 50%) var(--glass-y, 30%), var(--tier-spot, rgba(14, 165, 233, 0.18)), transparent 68%);
+}
+.xpc--tier-go::after,
+.xpc--tier-plus::after,
+.xpc--tier-pro100::after,
+.xpc--tier-pro200::after,
+.xpc--tier-pro500::after {
+  content: "";
+  position: absolute;
+  left: 16%; right: 16%; top: 0;
+  height: 2px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, transparent, var(--tier-accent), transparent);
+  opacity: 0;
+  transition: opacity 240ms ease, left 280ms ease, right 280ms ease;
+  pointer-events: none;
+  z-index: 2;
+}
+.xpc--tier-go:hover .xpc__spot,
+.xpc--tier-plus:hover .xpc__spot,
+.xpc--tier-pro100:hover .xpc__spot,
+.xpc--tier-pro200:hover .xpc__spot,
+.xpc--tier-pro500:hover .xpc__spot { opacity: 1; }
+.xpc--tier-go:hover::after,
+.xpc--tier-plus:hover::after,
+.xpc--tier-pro100:hover::after,
+.xpc--tier-pro200:hover::after,
+.xpc--tier-pro500:hover::after { opacity: 1; left: 8%; right: 8%; }
+.xpc--tier-go:hover .xpc__icon,
+.xpc--tier-plus:hover .xpc__icon,
+.xpc--tier-pro100:hover .xpc__icon,
+.xpc--tier-pro200:hover .xpc__icon,
+.xpc--tier-pro500:hover .xpc__icon {
+  transform: scale(1.06);
+  box-shadow: 0 0 18px -2px var(--tier-shadow);
+}
 
 .xpc--tier-go:hover,
 .xpc--tier-plus:hover,
