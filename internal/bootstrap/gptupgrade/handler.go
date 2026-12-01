@@ -101,7 +101,7 @@ type gptgetConn struct {
 	ApiSecret string `gorm:"column:api_secret"`
 }
 
-func loadGptgetConn() (*gptgetConn, error) {
+func loadGptgetConn(app *container.Container) (*gptgetConn, error) {
 	var conn gptgetConn
 	err := gormdb.DB.Table("site_connections").
 		Select("base_url, api_key, api_secret").
@@ -110,6 +110,11 @@ func loadGptgetConn() (*gptgetConn, error) {
 		First(&conn).Error
 	if err != nil {
 		return nil, errors.New("上游 GPTGET 连接未配置")
+	}
+	if app != nil && app.SiteConnectionService != nil {
+		if plain, derr := app.SiteConnectionService.DecryptSecret(conn.ApiSecret); derr == nil && plain != "" {
+			conn.ApiSecret = plain
+		}
 	}
 	conn.BaseURL = strings.TrimRight(strings.TrimSpace(conn.BaseURL), "/")
 	return &conn, nil
@@ -261,14 +266,14 @@ func sanitizeOrder(o *UpgradeOrder) gin.H {
 }
 
 // RegisterPublicRoutes registers the GPTGET completion webhook.
-func RegisterPublicRoutes(public *gin.RouterGroup, _ *container.Container) {
+func RegisterPublicRoutes(public *gin.RouterGroup, app *container.Container) {
 	public.POST("/hooks/gptget-upgrade", func(c *gin.Context) {
 		body, err := io.ReadAll(io.LimitReader(c.Request.Body, 1*1024*1024))
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"ok": false})
 			return
 		}
-		conn, err := loadGptgetConn()
+		conn, err := loadGptgetConn(app)
 		if err != nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"ok": false})
 			return
@@ -320,7 +325,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			c.JSON(http.StatusBadRequest, gin.H{"status_code": 400, "msg": "请粘贴完整的 GPT Session JSON"})
 			return
 		}
-		conn, err := loadGptgetConn()
+		conn, err := loadGptgetConn(app)
 		if err != nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status_code": 503, "msg": err.Error()})
 			return
@@ -335,7 +340,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			var apiErr *gptgetAPIError
 			if errors.As(err, &apiErr) {
 				status := apiErr.Status
-				if status < 400 || status >= 600 {
+				if status < 400 || status >= 600 || status == http.StatusUnauthorized || status == http.StatusForbidden {
 					status = http.StatusBadGateway
 				}
 				c.JSON(status, gin.H{"status_code": status, "msg": apiErr.Error(), "error_code": apiErr.Code, "retry_after": apiErr.RetryAfter})
@@ -489,7 +494,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			return
 		}
 
-		conn, err := loadGptgetConn()
+		conn, err := loadGptgetConn(app)
 		if err != nil {
 			_, _, _ = app.WalletService.AdminAdjustBalance(walletcontract.AdjustBalanceInput{
 				UserID: uid, Delta: money.FromDecimal(retailDec), Currency: "CNY",
@@ -593,7 +598,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			(order.LastPolledAt == nil || time.Since(*order.LastPolledAt) >= 8*time.Second)
 
 		if shouldPoll {
-			if conn, err := loadGptgetConn(); err == nil {
+			if conn, err := loadGptgetConn(app); err == nil {
 				ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 				raw, err := callGptget(ctx, conn, http.MethodGet, "/orders/"+url.PathEscape(order.UpstreamOrderNo), nil, 15*time.Second)
 				cancel()
@@ -673,7 +678,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			c.JSON(http.StatusBadRequest, gin.H{"status_code": 400, "msg": "订单尚未提交上游"})
 			return
 		}
-		conn, err := loadGptgetConn()
+		conn, err := loadGptgetConn(app)
 		if err != nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status_code": 503, "msg": err.Error()})
 			return
