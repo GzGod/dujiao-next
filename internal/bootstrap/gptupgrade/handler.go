@@ -871,7 +871,7 @@ func RegisterPublicRoutes(public *gin.RouterGroup, app *container.Container) {
 func RegisterUserRoutes(_ *gin.RouterGroup, _ *container.Container) {}
 
 // RegisterAdminRoutes registers read-only GPTGET reconciliation ledger proxy routes for Admin.
-func RegisterAdminRoutes(admin *gin.RouterGroup, app *container.Container) {
+func RegisterAdminRoutes(admin gin.IRoutes, app *container.Container) {
 	proxyGet := func(c *gin.Context, resource string) {
 		conn, err := loadGptgetConn(app)
 		if err != nil {
