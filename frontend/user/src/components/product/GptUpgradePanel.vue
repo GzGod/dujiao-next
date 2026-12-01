@@ -432,10 +432,11 @@ onUnmounted(stopPolling)
 
 <style scoped>
 .gupg, .gupg * { box-sizing: border-box; }
-.gupg { width: 100%; padding: 4px 0 12px; }
+.gupg { width: 100%; padding: 8px 24px 24px 16px; }
+@media (max-width: 767px) { .gupg { padding: 4px 0 20px; } }
 .gupg__stepper {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 10px 16px; margin-bottom: 14px; border-radius: 12px;
+  padding: 11px 16px; margin-bottom: 18px; border-radius: 12px;
   background: var(--x-surface-soft, rgba(127, 127, 127, 0.06));
   font-size: 12px; color: var(--x-ink-3, #6b7280);
 }
@@ -456,14 +457,14 @@ onUnmounted(stopPolling)
 .gupg__alert--ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
 .gupg__alert--warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
 
-.gupg__field { margin-bottom: 12px; }
-.gupg__label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+.gupg__field { margin-bottom: 18px; }
+.gupg__label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
 .gupg__label a { color: #059669; text-decoration: none; }
 .gupg__textarea {
-  width: 100%; padding: 10px 12px; border-radius: 12px;
+  width: 100%; padding: 12px 14px; border-radius: 12px;
   border: 1px solid var(--x-line, #e5e7eb);
   background: var(--x-surface-soft, rgba(127, 127, 127, 0.04));
-  color: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; resize: vertical;
+  color: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; resize: vertical;
 }
 
 .gupg__account {
