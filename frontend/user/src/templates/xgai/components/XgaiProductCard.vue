@@ -32,6 +32,10 @@
 
     <div class="xpc__cta-wrap">
       <span v-if="gptTier === 'pro200' || gptTier === 'pro500'" class="xpc__cta-pulse" aria-hidden="true" />
+      <svg v-if="gptTier && gptTier !== 'go'" class="xpc__cta-electric" viewBox="0 0 240 46" preserveAspectRatio="none" aria-hidden="true">
+        <rect class="xpc__elec-arc xpc__elec-arc--a" x="1.5" y="1.5" width="237" height="43" rx="21.5" ry="21.5" pathLength="100" />
+        <rect v-if="gptTier === 'pro200' || gptTier === 'pro500'" class="xpc__elec-arc xpc__elec-arc--b" x="1.5" y="1.5" width="237" height="43" rx="21.5" ry="21.5" pathLength="100" />
+      </svg>
       <button type="button" class="xpc__cta" :disabled="soldOut" @click.stop="openPreview">
         <canvas v-if="gptTier === 'pro200' || gptTier === 'pro500'" ref="btnCanvas" class="xpc__btn-canvas" aria-hidden="true" />
         <span class="xpc__cta-label">{{ soldOut ? t('xg.stock.out') : t('xgai.card.choose') }}</span>
@@ -519,5 +523,66 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
 @keyframes xpc-ring-out {
   0% { transform: scale(1); opacity: 0.65; }
   100% { transform: scale(1.07, 1.38); opacity: 0; }
+}
+
+/* Electric current perimeter around CTA button */
+.xpc__cta-electric {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  overflow: visible;
+}
+.xpc__elec-arc {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 18 82;
+  stroke-dashoffset: 0;
+}
+.xpc__elec-arc--a {
+  stroke: var(--tier-accent, #38bdf8);
+  filter: drop-shadow(0 0 5px var(--tier-accent, #38bdf8));
+}
+.xpc__elec-arc--b {
+  stroke: #e0f2fe;
+  stroke-width: 1.6;
+  stroke-dasharray: 10 90;
+  stroke-dashoffset: -50;
+  filter: drop-shadow(0 0 6px #ffffff);
+}
+.xpc--tier-plus:hover .xpc__cta-electric,
+.xpc--tier-pro100:hover .xpc__cta-electric,
+.xpc--tier-pro200:hover .xpc__cta-electric,
+.xpc--tier-pro500:hover .xpc__cta-electric {
+  opacity: 1;
+}
+.xpc--tier-plus:hover .xpc__elec-arc--a { animation: xpc-elec-flow 2.2s linear infinite; }
+.xpc--tier-pro100:hover .xpc__elec-arc--a { animation: xpc-elec-flow 1.6s linear infinite; }
+.xpc--tier-pro200:hover .xpc__elec-arc--a { animation: xpc-elec-flow 1.2s linear infinite; }
+.xpc--tier-pro200:hover .xpc__elec-arc--b { animation: xpc-elec-flow-rev 1.5s linear infinite; }
+.xpc--tier-pro500:hover .xpc__elec-arc--a {
+  stroke: #38bdf8;
+  stroke-width: 2.6;
+  stroke-dasharray: 24 76;
+  animation: xpc-elec-flow 0.85s linear infinite;
+}
+.xpc--tier-pro500:hover .xpc__elec-arc--b {
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-dasharray: 12 88;
+  animation: xpc-elec-flow-rev 1.05s linear infinite;
+}
+@keyframes xpc-elec-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -100; }
+}
+@keyframes xpc-elec-flow-rev {
+  from { stroke-dashoffset: -50; }
+  to { stroke-dashoffset: 50; }
 }
 </style>
