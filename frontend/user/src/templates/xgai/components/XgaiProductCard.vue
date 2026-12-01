@@ -617,11 +617,11 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
 .xpc--tier-pro500 { --tier-accent: #0ea5e9; --tier-shadow: rgba(14, 165, 233, 0.46); --tier-spot: rgba(14, 165, 233, 0.24); }
 
 .xpc__bg-fx {
-  position: absolute;
+  position: absolute !important;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 0;
+  z-index: 0 !important;
   opacity: 0;
   transition: opacity 320ms ease;
   background:
@@ -630,13 +630,13 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
   background-size: 160% 160%;
 }
 .xpc__bg-canvas {
-  position: absolute;
+  position: absolute !important;
   inset: 0;
   width: 100%;
   height: 100%;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 0;
+  z-index: 0 !important;
   opacity: 0;
   transition: opacity 280ms ease;
 }
@@ -655,11 +655,11 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
   100% { background-position: 100% 100%; }
 }
 .xpc__spot {
-  position: absolute;
+  position: absolute !important;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 0;
+  z-index: 0 !important;
   opacity: 0;
   transition: opacity 240ms ease;
   background: radial-gradient(280px circle at var(--glass-x, 50%) var(--glass-y, 30%), var(--tier-spot, rgba(14, 165, 233, 0.18)), transparent 68%);
@@ -685,11 +685,11 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
 .xpc--tier-pro100:hover .xpc__spot,
 .xpc--tier-pro200:hover .xpc__spot,
 .xpc--tier-pro500:hover .xpc__bg-fx {
-  position: absolute;
+  position: absolute !important;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 0;
+  z-index: 0 !important;
   opacity: 0;
   transition: opacity 320ms ease;
   background:
@@ -698,13 +698,13 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
   background-size: 160% 160%;
 }
 .xpc__bg-canvas {
-  position: absolute;
+  position: absolute !important;
   inset: 0;
   width: 100%;
   height: 100%;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 0;
+  z-index: 0 !important;
   opacity: 0;
   transition: opacity 280ms ease;
 }
