@@ -2,7 +2,7 @@
   <section class="gm-inline" :aria-label="t('payment.inlineGmCashier')">
     <div class="gm-inline__controls">
       <div class="gm-inline__network-picker">
-        <button type="button" class="gm-inline__network-trigger" :aria-expanded="networkMenu" @click="networkMenu = !networkMenu"><span class="gm-inline__chain-dot" :style="{background: chainColor(network)}" />{{ networkName(network) }}<ChevronDown :size="13" /></button>
+        <button type="button" class="gm-inline__network-trigger" :aria-expanded="networkMenu" @click="networkMenu = !networkMenu"><span class="gm-inline__chain-dot" :style="{background: chainColor(network)}" /><span class="gm-inline__network-label">{{ networkName(network) }}</span><span class="gm-inline__network-tag">切换网络</span><ChevronDown :size="14" class="gm-inline__chevron" :class="{ 'is-open': networkMenu }" /></button>
         <div v-if="networkMenu" class="gm-inline__network-menu"><button v-for="asset in assets" :key="asset.network" type="button" :aria-pressed="network === asset.network" @click="pickNetwork(asset.network)"><span class="gm-inline__chain-dot" :style="{background:chainColor(asset.network)}" />{{ networkName(asset.network) }}<Check v-if="network===asset.network" :size="13" /></button></div>
       </div>
       <div class="gm-inline__tokens" :aria-label="t('gmInline.token')"><button v-for="item in tokens" :key="item" type="button" :aria-pressed="token===item" :disabled="busy" @click="token=item"><img :src="'/images/payments/'+item.toLowerCase()+'.svg'" alt="" />{{ item }}</button></div>
@@ -61,7 +61,13 @@ onMounted(load)
 <style scoped>
 .gm-inline{display:flex;flex:1;min-height:0;width:100%;flex-direction:column;align-items:stretch;gap:10px;padding:4px 0;color:var(--x-ink);position:relative}
 .gm-inline__controls{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:4}
-.gm-inline__network-picker{position:relative;min-width:0}.gm-inline__network-trigger{display:flex;align-items:center;gap:7px;border:0;background:transparent;padding:8px 0;font-size:12px;color:var(--x-ink);font-weight:600;cursor:pointer;white-space:nowrap}.gm-inline__chain-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.gm-inline__network-picker{position:relative;min-width:0}
+.gm-inline__network-trigger{display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--x-blue);background:var(--x-blue-soft);border-radius:10px;padding:7px 11px;font-size:12.5px;color:var(--x-ink);font-weight:700;cursor:pointer;white-space:nowrap;transition:all .18s ease;box-shadow:0 2px 8px rgba(0,113,227,0.12)}
+.gm-inline__network-trigger:hover{filter:brightness(0.97);box-shadow:0 4px 12px rgba(0,113,227,0.2)}
+.gm-inline__network-tag{font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:var(--x-blue);color:#fff;letter-spacing:0.2px}
+.gm-inline__chevron{color:var(--x-blue);transition:transform .2s ease}
+.gm-inline__chevron.is-open{transform:rotate(180deg)}
+.gm-inline__chain-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,0.65)}
 .gm-inline__network-menu{position:absolute;top:100%;left:0;min-width:185px;max-height:210px;overflow:auto;padding:5px;background:var(--x-bg);border:1px solid var(--x-line);border-radius:12px;box-shadow:0 12px 30px #0002}.gm-inline__network-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:10px;border:0;background:transparent;text-align:left;font-size:12px;color:var(--x-ink);border-radius:7px;cursor:pointer}.gm-inline__network-menu button:hover,.gm-inline__network-menu button[aria-pressed=true]{background:var(--x-blue-soft)}.gm-inline__network-menu svg{margin-left:auto}
 .gm-inline__tokens{display:flex;gap:2px;border-bottom:1px solid var(--x-line);flex:none}.gm-inline__tokens button{display:flex;gap:5px;align-items:center;font-size:11px;font-weight:600;padding:8px 7px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--x-ink-4);cursor:pointer}.gm-inline__tokens img{width:17px;height:17px}.gm-inline__tokens button[aria-pressed=true]{border-bottom-color:var(--x-blue);color:var(--x-ink)}
 .gm-inline__payment{display:flex;flex-direction:column;align-items:center;gap:8px}.gm-inline__amount{display:grid;text-align:center;gap:2px;margin-top:4px}.gm-inline__amount>span{font-size:10px;color:var(--x-ink-4)}.gm-inline__amount strong{font-size:30px;line-height:1.3;letter-spacing:-1.1px;font-variant-numeric:tabular-nums;font-weight:650}.gm-inline__amount small{font-size:12px;letter-spacing:0;margin-left:6px;font-weight:550;color:var(--x-ink-3)}
