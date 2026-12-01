@@ -16,7 +16,25 @@
         <div class="gm-inline__source"><button type="button" :aria-pressed="source==='wallet'" @click="source='wallet'">{{ t('gmInline.wallet') }}</button><span>·</span><button type="button" :aria-pressed="source==='exchange'" @click="source='exchange'">{{ t('gmInline.exchange') }}</button></div>
         <p class="gm-inline__note" :class="{'gm-inline__note--exchange':source==='exchange'}">{{ t(source==='exchange'?'gmInline.exchangeHint':'gmInline.walletHint') }}</p>
       </div>
-      <div v-else key="selection" class="gm-inline__intro"><div class="gm-inline__coin-art"><img src="/images/payments/usdt.svg" alt="USDT" /><img src="/images/payments/usdc.svg" alt="USDC" /></div><h3>{{ t('gmInline.selectTitle') }}</h3><p>{{ t('gmInline.selectHint') }}</p><button type="button" class="x-btn x-btn--primary gm-inline__confirm" :disabled="busy || !network || !token" @click="choose">{{ t(busy?'common.loading':'gmInline.getAddress') }}<ArrowRight :size="15" /></button></div>
+      <div v-else key="selection" class="gm-inline__intro">
+        <h3>{{ t('gmInline.selectTitle') }}</h3>
+        <div class="gm-inline__net-grid" role="radiogroup" :aria-label="t('gmInline.selectTitle')">
+          <button
+            v-for="asset in assets"
+            :key="asset.network"
+            type="button"
+            class="gm-inline__net-card"
+            :class="{ 'is-selected': network === asset.network }"
+            :aria-pressed="network === asset.network"
+            @click="pickNetwork(asset.network)"
+          >
+            <span class="gm-inline__net-logo" v-html="chainLogoSvg(asset.network)" />
+            <span class="gm-inline__net-name">{{ networkName(asset.network) }}</span>
+            <Check v-if="network === asset.network" :size="14" class="gm-inline__net-check" />
+          </button>
+        </div>
+        <button type="button" class="x-btn x-btn--primary gm-inline__confirm" :disabled="busy || !network || !token" @click="choose">{{ t(busy?'common.loading':'gmInline.getAddress') }}<ArrowRight :size="15" /></button>
+      </div>
     </Transition>
 
     <p v-if="error" role="alert" class="gm-inline__error">{{ error }} <button type="button" @click="load">{{ t('gmInline.retry') }}</button></p>
@@ -39,7 +57,19 @@ const network=ref(''), token=ref(''), busy=ref(false),error=ref(''),qr=ref(''),c
 const selected=ref<any>(null), source=ref('wallet')
 const networkMenu=ref(false)
 const pickNetwork=(value:string)=>{network.value=value;token.value=tokens.value.includes(token.value)?token.value:(tokens.value[0] || '');networkMenu.value=false}
-const chainColor=(value:string)=>({base:'#0052ff',binance:'#efb90b',bsc:'#efb90b',ethereum:'#7289da',tron:'#e84142',polygon:'#8247e5',arbitrum:'#28a0f0',optimism:'#ff0420'}[value] || '#7e8ba5')
+const chainColor=(value:string)=>({base:'#0052ff',binance:'#f0b90b',bsc:'#f0b90b',ethereum:'#627eea',eth:'#627eea',tron:'#ef0027',polygon:'#8247e5',arbitrum:'#28a0f0',optimism:'#ff0420',solana:'#14f195'}[String(value||'').toLowerCase()] || '#7e8ba5')
+const chainLogoSvg=(value:string)=>{
+  const k = String(value||'').toLowerCase()
+  if (k === 'base') return `<svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="16" fill="#0052FF"/><path d="M16 25.5a9.5 9.5 0 1 0-9.36-7.9h11.86v-3.2H6.64A9.5 9.5 0 0 0 16 25.5Z" fill="#fff"/></svg>`
+  if (k === 'binance' || k === 'bsc') return `<svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="16" fill="#F0B90B"/><path d="M16 7.5l3.1 3.1-5.6 5.6-3.1-3.1L16 7.5zm0 17l-3.1-3.1 5.6-5.6 3.1 3.1-5.6 5.6zm-8.5-8.5l2.5-2.5 2.5 2.5-2.5 2.5-2.5-2.5zm17 0l-2.5 2.5-2.5-2.5 2.5-2.5 2.5 2.5zm-8.5-2.3l2.3 2.3-2.3 2.3-2.3-2.3 2.3-2.3z" fill="#fff"/></svg>`
+  if (k === 'tron' || k === 'trc20') return `<svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="16" fill="#EF0027"/><path d="M8.5 9.5l15.4 2.8-8.2 12.2L8.5 9.5zm2.4 1.8l5 9.8 5.2-7.8-10.2-2z" fill="#fff"/></svg>`
+  if (k === 'ethereum' || k === 'eth' || k === 'erc20') return `<svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="16" fill="#627EEA"/><path d="M16 6.5v7l5.9 2.6L16 6.5z" fill="#fff" fill-opacity=".65"/><path d="M16 6.5L10.1 16.1l5.9-2.6v-7z" fill="#fff"/><path d="M16 20.8v4.7l5.9-8.2-5.9 3.5z" fill="#fff" fill-opacity=".65"/><path d="M16 25.5v-4.7l-5.9-3.5 5.9 8.2z" fill="#fff"/><path d="M16 19.6l5.9-3.5L16 13.5v6.1z" fill="#fff" fill-opacity=".25"/><path d="M10.1 16.1l5.9 3.5v-6.1l-5.9 2.6z" fill="#fff" fill-opacity=".6"/></svg>`
+  if (k === 'polygon' || k === 'matic') return `<svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="16" fill="#8247E5"/><path d="M21 12.6c-.4-.2-.9-.2-1.3 0l-2.9 1.7-2 1.1-2.9 1.7c-.4.2-.9.2-1.3 0l-2.2-1.3c-.4-.2-.6-.6-.6-1.1v-2.6c0-.4.2-.9.6-1.1l2.2-1.3c.4-.2.9-.2 1.3 0l2.2 1.3c.4.2.6.6.6 1.1v1.7l2-1.1v-1.7c0-.4-.2-.9-.6-1.1l-4.2-2.4c-.4-.2-.9-.2-1.3 0L6.4 9c-.4.2-.6.6-.6 1.1v4.8c0 .4.2.9.6 1.1l4.2 2.4c.4.2.9.2 1.3 0l2.9-1.7 2-1.1 2.9-1.7c.4-.2.9-.2 1.3 0l2.2 1.3c.4.2.6.6.6 1.1v2.6c0 .4-.2.9-.6 1.1l-2.2 1.3c-.4.2-.9.2-1.3 0l-2.2-1.3c-.4-.2-.6-.6-.6-1.1v-1.7l-2 1.1v1.7c0 .4.2.9.6 1.1l4.2 2.4c.4.2.9.2 1.3 0l4.2-2.4c.4-.2.6-.6.6-1.1v-4.8c0-.4-.2-.9-.6-1.1L21 12.6z" fill="#fff"/></svg>`
+  if (k === 'arbitrum' || k === 'arb') return `<svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="16" fill="#213147"/><path d="M16 6l8.5 4.9v9.8L16 25.6l-8.5-4.9v-9.8L16 6z" fill="none" stroke="#96BEDC" stroke-width="1.6"/><path d="M17.4 11.2l4.2 11.4-2.4 1.4-3.1-8.5-2.6 7.1-2.3-1.3 4.1-10.1h2.1z" fill="#28A0F0"/></svg>`
+  if (k === 'optimism' || k === 'op') return `<svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="16" fill="#FF0420"/><text x="16" y="20.5" text-anchor="middle" fill="#fff" font-family="-apple-system,sans-serif" font-size="12" font-weight="900" font-style="italic">OP</text></svg>`
+  if (k === 'solana' || k === 'sol') return `<svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="16" fill="#111827"/><path d="M9.5 11.5h11.5l1.5-2H11l-1.5 2zm0 5.5h13l-1.5-2H9.5l1.5 2zm13 3.5H11l-1.5 2h11.5l1.5-2z" fill="#14F195"/></svg>`
+  return `<svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="16" fill="${chainColor(value)}"/></svg>`
+}
 const tokens=computed(()=>assets.value.find(a=>a.network===network.value)?.tokens || [])
 const auth=()=>props.guest?{email:props.email,order_password:props.password}:undefined
 const networkName=(n:string)=>({binance:'BNB Smart Chain',bsc:'BNB Smart Chain',base:'Base',ethereum:'Ethereum',eth:'Ethereum',tron:'TRON',polygon:'Polygon',arbitrum:'Arbitrum',optimism:'Optimism'}[n] || n)
@@ -110,5 +140,11 @@ onMounted(load)
 .gm-inline__note { color:var(--x-ink-4); font-size:11px; line-height:17px; min-height:36px; height:36px; padding-top:2px; margin:0; display:flex; align-items:flex-start; justify-content:center; text-wrap:pretty; }
 .gm-inline__note--exchange { color:#dc3545; font-weight:600; }
 .gm-inline__qr-wrap { flex:0 0 140px; min-height:140px; max-height:140px; }
-
+.gm-inline__net-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; width:100%; margin:4px 0 6px; }
+.gm-inline__net-card { display:flex; align-items:center; gap:8px; padding:10px 11px; border-radius:12px; border:1.5px solid var(--x-line); background:var(--x-surface-soft, rgba(127,127,127,0.06)); color:var(--x-ink); font-size:12px; font-weight:600; cursor:pointer; text-align:left; transition:all .18s ease; }
+.gm-inline__net-card:hover { border-color:var(--x-blue); background:var(--x-blue-soft); }
+.gm-inline__net-card.is-selected { border-color:var(--x-blue); background:var(--x-blue-soft); box-shadow:0 0 0 1px var(--x-blue); }
+.gm-inline__net-logo { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; flex:none; }
+.gm-inline__net-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gm-inline__net-check { color:var(--x-blue); flex:none; }
 </style>
