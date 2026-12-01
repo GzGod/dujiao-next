@@ -32,10 +32,7 @@
 
     <div class="xpc__cta-wrap">
       <span v-if="gptTier === 'pro200' || gptTier === 'pro500'" class="xpc__cta-pulse" aria-hidden="true" />
-      <svg v-if="gptTier && gptTier !== 'go'" class="xpc__cta-electric" viewBox="0 0 240 46" preserveAspectRatio="none" aria-hidden="true">
-        <rect class="xpc__elec-arc xpc__elec-arc--a" x="1.5" y="1.5" width="237" height="43" rx="21.5" ry="21.5" pathLength="100" />
-        <rect v-if="gptTier === 'pro200' || gptTier === 'pro500'" class="xpc__elec-arc xpc__elec-arc--b" x="1.5" y="1.5" width="237" height="43" rx="21.5" ry="21.5" pathLength="100" />
-      </svg>
+      <canvas v-if="gptTier && gptTier !== 'go'" ref="elecCanvas" class="xpc__cta-electric" aria-hidden="true" />
       <button type="button" class="xpc__cta" :disabled="soldOut" @click.stop="openPreview">
         <canvas v-if="gptTier === 'pro200' || gptTier === 'pro500'" ref="btnCanvas" class="xpc__btn-canvas" aria-hidden="true" />
         <span class="xpc__cta-label">{{ soldOut ? t('xg.stock.out') : t('xgai.card.choose') }}</span>
@@ -63,10 +60,13 @@ const emit = defineEmits<{ open: [slug: string]; buy: [product: any, source?: HT
 
 const card = ref<HTMLElement | null>(null)
 const btnCanvas = ref<HTMLCanvasElement | null>(null)
+const elecCanvas = ref<HTMLCanvasElement | null>(null)
 const glassActive=ref(false)
 let pixelRaf = 0
 let pixelHover = false
 let pixelTiles: Array<{ x: number; y: number; size: number; color: string; phase: number; speed: number; maxAlpha: number }> = []
+let elecRaf = 0
+let elecHover = false
 
 const gptTier = computed(() => {
   const s = title.value
@@ -132,12 +132,129 @@ const stopBtnPixels = () => {
   if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height)
 }
 
-const onEnter = () => { glassActive.value = true; startBtnPixels() }
-const onLeave = () => { glassActive.value = false; resetLight(); stopBtnPixels() }
+const pillPoint = (t: number, w: number, h: number, pad: number) => {
+  const r = h / 2
+  const straight = Math.max(0, w - h)
+  const arcLen = Math.PI * r
+  const perim = 2 * straight + 2 * arcLen
+  let d = (((t % 1) + 1) % 1) * perim
+  if (d < straight) return { x: pad + r + d, y: pad, nx: 0, ny: -1 }
+  d -= straight
+  if (d < arcLen) {
+    const a = -Math.PI / 2 + (d / arcLen) * Math.PI
+    return { x: pad + w - r + Math.cos(a) * r, y: pad + r + Math.sin(a) * r, nx: Math.cos(a), ny: Math.sin(a) }
+  }
+  d -= arcLen
+  if (d < straight) return { x: pad + w - r - d, y: pad + h, nx: 0, ny: 1 }
+  d -= straight
+  const a = Math.PI / 2 + (d / arcLen) * Math.PI
+  return { x: pad + r + Math.cos(a) * r, y: pad + r + Math.sin(a) * r, nx: Math.cos(a), ny: Math.sin(a) }
+}
+
+const startElectric = () => {
+  const tier = gptTier.value
+  if (!tier || tier === 'go') return
+  const canvas = elecCanvas.value
+  if (!canvas || !canvas.parentElement) return
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const pad = 12
+  const rect = canvas.parentElement.getBoundingClientRect()
+  const w = Math.max(40, rect.width)
+  const h = Math.max(30, rect.height)
+  canvas.width = Math.floor(w + pad * 2)
+  canvas.height = Math.floor(h + pad * 2)
+
+  const fallbackCfg = { color: '#10b981', bolts: 1, span: 0.22, speed: 0.008, jitter: 3.5 }
+  const cfg: Record<string, { color: string; bolts: number; span: number; speed: number; jitter: number }> = {
+    plus: fallbackCfg,
+    pro100: { color: '#e879f9', bolts: 1, span: 0.28, speed: 0.012, jitter: 4.5 },
+    pro200: { color: '#818cf8', bolts: 2, span: 0.26, speed: 0.016, jitter: 5.5 },
+    pro500: { color: '#38bdf8', bolts: 3, span: 0.28, speed: 0.022, jitter: 7.0 },
+  }
+  const c = cfg[tier] ?? fallbackCfg
+  let head = 0
+  let lastDraw = 0
+  elecHover = true
+
+  const frame = (ts: number) => {
+    if (!elecHover) return
+    elecRaf = requestAnimationFrame(frame)
+    if (ts - lastDraw < 48) return
+    lastDraw = ts
+    head = (head + c.speed) % 1
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+    for (let b = 0; b < c.bolts; b++) {
+      const startT = (head + b / c.bolts) % 1
+      const steps = 16
+      const pts: Array<{ x: number; y: number }> = []
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps
+        const p = pillPoint(startT + f * c.span, w, h, pad)
+        const env = Math.sin(f * Math.PI)
+        const j = (Math.random() - 0.5) * 2 * c.jitter * env
+        pts.push({ x: p.x + p.nx * j, y: p.y + p.ny * j })
+      }
+      // Outer electric glow
+      const first = pts[0]
+      if (!first) continue
+      ctx.save()
+      ctx.beginPath()
+      ctx.moveTo(first.x, first.y)
+      for (let i = 1; i < pts.length; i++) {
+        const pt = pts[i]
+        if (pt) ctx.lineTo(pt.x, pt.y)
+      }
+      ctx.strokeStyle = c.color
+      ctx.lineWidth = tier === 'pro500' ? 3.2 : 2.4
+      ctx.shadowColor = c.color
+      ctx.shadowBlur = tier === 'pro500' ? 12 : 8
+      ctx.stroke()
+      // White-hot core
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 1.1
+      ctx.shadowBlur = 4
+      ctx.stroke()
+      ctx.restore()
+
+      // Occasional tiny jumping spark off the arc
+      if ((tier === 'pro200' || tier === 'pro500') && Math.random() < (tier === 'pro500' ? 0.65 : 0.35)) {
+        const mid = pts[Math.floor(pts.length / 2)]
+        if (mid) {
+          ctx.save()
+          ctx.beginPath()
+          ctx.moveTo(mid.x, mid.y)
+          ctx.lineTo(mid.x + (Math.random() - 0.5) * 14, mid.y + (Math.random() - 0.5) * 14)
+          ctx.strokeStyle = '#e0f2fe'
+          ctx.lineWidth = 1
+          ctx.shadowColor = c.color
+          ctx.shadowBlur = 6
+          ctx.stroke()
+          ctx.restore()
+        }
+      }
+    }
+  }
+  cancelAnimationFrame(elecRaf)
+  elecRaf = requestAnimationFrame(frame)
+}
+
+const stopElectric = () => {
+  elecHover = false
+  cancelAnimationFrame(elecRaf)
+  const canvas = elecCanvas.value
+  const ctx = canvas?.getContext('2d')
+  if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height)
+}
+
+const onEnter = () => { glassActive.value = true; startBtnPixels(); startElectric() }
+const onLeave = () => { glassActive.value = false; resetLight(); stopBtnPixels(); stopElectric() }
 const leaveFocus=(event:FocusEvent)=>{
  if(card.value?.contains(event.relatedTarget as Node))return
  glassActive.value=false
  stopBtnPixels()
+ stopElectric()
 }
 let lightFrame=0
 const moveLight=(event:PointerEvent)=>{
@@ -146,7 +263,7 @@ const moveLight=(event:PointerEvent)=>{
  lightFrame=requestAnimationFrame(()=>{lightFrame=0;const el=card.value;if(!el)return;const r=el.getBoundingClientRect();el.style.setProperty('--glass-x',`${x-r.left}px`);el.style.setProperty('--glass-y',`${y-r.top}px`)})
 }
 const resetLight=()=>{cancelAnimationFrame(lightFrame);lightFrame=0;card.value?.style.removeProperty('--glass-x');card.value?.style.removeProperty('--glass-y')}
-onBeforeUnmount(()=>{cancelAnimationFrame(lightFrame); stopBtnPixels()})
+onBeforeUnmount(()=>{cancelAnimationFrame(lightFrame); stopBtnPixels(); stopElectric()})
 const openPreview = () => {
   if (document.querySelector('dialog[open], [aria-modal="true"]')) return
   emit('buy', props.product, card.value || undefined)
@@ -525,64 +642,21 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
   100% { transform: scale(1.07, 1.38); opacity: 0; }
 }
 
-/* Electric current perimeter around CTA button */
+/* Crackling electric lightning canvas around CTA button */
 .xpc__cta-electric {
   position: absolute;
-  inset: -2px;
-  width: calc(100% + 4px);
-  height: calc(100% + 4px);
+  inset: -12px;
+  width: calc(100% + 24px);
+  height: calc(100% + 24px);
   pointer-events: none;
   z-index: 4;
   opacity: 0;
-  transition: opacity 220ms ease;
-  overflow: visible;
-}
-.xpc__elec-arc {
-  fill: none;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-dasharray: 18 82;
-  stroke-dashoffset: 0;
-}
-.xpc__elec-arc--a {
-  stroke: var(--tier-accent, #38bdf8);
-  filter: drop-shadow(0 0 5px var(--tier-accent, #38bdf8));
-}
-.xpc__elec-arc--b {
-  stroke: #e0f2fe;
-  stroke-width: 1.6;
-  stroke-dasharray: 10 90;
-  stroke-dashoffset: -50;
-  filter: drop-shadow(0 0 6px #ffffff);
+  transition: opacity 180ms ease;
 }
 .xpc--tier-plus:hover .xpc__cta-electric,
 .xpc--tier-pro100:hover .xpc__cta-electric,
 .xpc--tier-pro200:hover .xpc__cta-electric,
 .xpc--tier-pro500:hover .xpc__cta-electric {
   opacity: 1;
-}
-.xpc--tier-plus:hover .xpc__elec-arc--a { animation: xpc-elec-flow 2.2s linear infinite; }
-.xpc--tier-pro100:hover .xpc__elec-arc--a { animation: xpc-elec-flow 1.6s linear infinite; }
-.xpc--tier-pro200:hover .xpc__elec-arc--a { animation: xpc-elec-flow 1.2s linear infinite; }
-.xpc--tier-pro200:hover .xpc__elec-arc--b { animation: xpc-elec-flow-rev 1.5s linear infinite; }
-.xpc--tier-pro500:hover .xpc__elec-arc--a {
-  stroke: #38bdf8;
-  stroke-width: 2.6;
-  stroke-dasharray: 24 76;
-  animation: xpc-elec-flow 0.85s linear infinite;
-}
-.xpc--tier-pro500:hover .xpc__elec-arc--b {
-  stroke: #ffffff;
-  stroke-width: 2;
-  stroke-dasharray: 12 88;
-  animation: xpc-elec-flow-rev 1.05s linear infinite;
-}
-@keyframes xpc-elec-flow {
-  from { stroke-dashoffset: 0; }
-  to { stroke-dashoffset: -100; }
-}
-@keyframes xpc-elec-flow-rev {
-  from { stroke-dashoffset: -50; }
-  to { stroke-dashoffset: 50; }
 }
 </style>
