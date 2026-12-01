@@ -20,9 +20,9 @@ import (
 	"time"
 
 	"github.com/dujiao-next/internal/app/container"
-	walletcontract "github.com/dujiao-next/internal/modules/wallet/contract"
+	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
+	paymentapp "github.com/dujiao-next/internal/modules/payment/application"
 	"github.com/dujiao-next/internal/platform/database/gormdb"
-	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
 	"github.com/dujiao-next/internal/shared/money"
 	"github.com/gin-gonic/gin"
@@ -30,64 +30,68 @@ import (
 )
 
 const (
-	gptgetBasePath  = "/api/v1/open/redemptions"
-	redeemAPIRoot   = "https://www.codexgo.shop/redeem-api/codes"
-	markupRate      = 1.05
-	checkTimeout    = 330 * time.Second
-	defaultTimeout  = 30 * time.Second
+	gptgetBasePath = "/api/v1/open/redemptions"
+	redeemAPIRoot  = "https://www.codexgo.shop/redeem-api/codes"
+	markupRate     = 1.05
+	checkTimeout   = 330 * time.Second
+	defaultTimeout = 30 * time.Second
 )
 
 // UpgradeQuote caches upstream upgrade quotes server-side so quote.token and supply_price never leak to the browser.
 type UpgradeQuote struct {
-	ID                uint       `gorm:"primaryKey"`
-	AgentQuoteID      string     `gorm:"size:64;uniqueIndex;not null"`
-	UserID            uint       `gorm:"index;not null"`
-	Email             string     `gorm:"size:128"`
-	CurrentPlan       string     `gorm:"size:64"`
-	CurrentLabel      string     `gorm:"size:64"`
-	Target            string     `gorm:"size:64;not null"`
-	TargetLabel       string     `gorm:"size:64"`
-	UpstreamProductID uint       `gorm:"not null"`
-	UpstreamSKUID     uint       `gorm:"not null"`
-	SupplyPrice       string     `gorm:"size:32;not null"`
-	RetailPrice       string     `gorm:"size:32;not null"`
-	Currency          string     `gorm:"size:16;not null;default:'CNY'"`
-	QuoteToken        string     `gorm:"size:128;not null"`
-	SessionPayload    string     `gorm:"type:text"`
-	ExpiresAt         time.Time  `gorm:"index;not null"`
+	ID                uint      `gorm:"primaryKey"`
+	AgentQuoteID      string    `gorm:"size:64;uniqueIndex;not null"`
+	UserID            uint      `gorm:"index;not null"`
+	Email             string    `gorm:"size:128"`
+	CurrentPlan       string    `gorm:"size:64"`
+	CurrentLabel      string    `gorm:"size:64"`
+	Target            string    `gorm:"size:64;not null"`
+	TargetLabel       string    `gorm:"size:64"`
+	UpstreamProductID uint      `gorm:"not null"`
+	UpstreamSKUID     uint      `gorm:"not null"`
+	SupplyPrice       string    `gorm:"size:32;not null"`
+	RetailPrice       string    `gorm:"size:32;not null"`
+	Currency          string    `gorm:"size:16;not null;default:'CNY'"`
+	QuoteToken        string    `gorm:"size:128;not null"`
+	SessionPayload    string    `gorm:"type:text"`
+	ExpiresAt         time.Time `gorm:"index;not null"`
 	ConsumedAt        *time.Time
 	CreatedAt         time.Time
 }
 
 func (UpgradeQuote) TableName() string { return "gpt_upgrade_quotes" }
 
-// UpgradeOrder tracks an upgrade order placed by a logged-in user against GPTGET.
+// UpgradeOrder tracks an upgrade order placed via Alipay / USDT / Wallet against GPTGET.
 type UpgradeOrder struct {
-	ID                   uint       `gorm:"primaryKey"`
-	LocalOrderNo         string     `gorm:"size:64;uniqueIndex;not null"`
-	UserID               uint       `gorm:"index;not null"`
-	AgentQuoteID         string     `gorm:"size:64;index;not null"`
-	Email                string     `gorm:"size:128"`
-	CurrentLabel         string     `gorm:"size:64"`
-	Target               string     `gorm:"size:64;not null"`
-	TargetLabel          string     `gorm:"size:64"`
-	SupplyPrice          string     `gorm:"size:32;not null"`
-	RetailPrice          string     `gorm:"size:32;not null"`
-	Currency             string     `gorm:"size:16;not null;default:'CNY'"`
-	UpstreamOrderNo      string     `gorm:"size:64;index"`
-	UpstreamCode         string     `gorm:"size:128"`
-	UpstreamCodeRevision int        `gorm:"not null;default:1"`
-	RedemptionReceipt    string     `gorm:"size:255"`
-	ProgressStatus       string     `gorm:"size:32;not null;default:'processing'"`
-	FinancialStatus      string     `gorm:"size:32"`
-	ReleaseStatus        string     `gorm:"size:32"`
-	ReleaseMode          string     `gorm:"size:32"`
-	ReleaseReason        string     `gorm:"size:64"`
-	FailureReason        string     `gorm:"size:64"`
-	PauseStatus          string     `gorm:"size:32"`
-	PauseRecoveryStatus  string     `gorm:"size:32"`
-	CanRefund            bool       `gorm:"not null;default:false"`
-	UpstreamRefunded     bool       `gorm:"not null;default:false"`
+	ID                   uint   `gorm:"primaryKey"`
+	LocalOrderID         uint   `gorm:"index"`
+	LocalOrderNo         string `gorm:"size:64;uniqueIndex;not null"`
+	AccessToken          string `gorm:"size:64;index"`
+	PaymentID            uint   `gorm:"index"`
+	UserID               uint   `gorm:"index;not null"`
+	AgentQuoteID         string `gorm:"size:64;index;not null"`
+	Email                string `gorm:"size:128"`
+	CurrentLabel         string `gorm:"size:64"`
+	Target               string `gorm:"size:64;not null"`
+	TargetLabel          string `gorm:"size:64"`
+	SupplyPrice          string `gorm:"size:32;not null"`
+	RetailPrice          string `gorm:"size:32;not null"`
+	Currency             string `gorm:"size:16;not null;default:'CNY'"`
+	UpstreamOrderNo      string `gorm:"size:64;index"`
+	UpstreamCode         string `gorm:"size:128"`
+	UpstreamCodeRevision int    `gorm:"not null;default:1"`
+	RedemptionReceipt    string `gorm:"size:255"`
+	ProgressStatus       string `gorm:"size:32;not null;default:'pending_pay'"`
+	FinancialStatus      string `gorm:"size:32"`
+	ReleaseStatus        string `gorm:"size:32"`
+	ReleaseMode          string `gorm:"size:32"`
+	ReleaseReason        string `gorm:"size:64"`
+	FailureReason        string `gorm:"size:64"`
+	PauseStatus          string `gorm:"size:32"`
+	PauseRecoveryStatus  string `gorm:"size:32"`
+	CanRefund            bool   `gorm:"not null;default:false"`
+	UpstreamRefunded     bool   `gorm:"not null;default:false"`
+	LastError            string `gorm:"type:text"`
 	LastPolledAt         *time.Time
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
@@ -255,6 +259,7 @@ func sanitizeOrder(o *UpgradeOrder) gin.H {
 		"release_mode":          o.ReleaseMode,
 		"failure_reason":        o.FailureReason,
 		"failure_hint":          failureHint(o.FailureReason),
+		"last_error":            o.LastError,
 		"pause_status":          o.PauseStatus,
 		"pause_recovery_status": o.PauseRecoveryStatus,
 		"can_pause":             o.ProgressStatus == "processing" && o.PauseStatus == "" && o.ReleaseStatus != "consumed",
@@ -265,7 +270,88 @@ func sanitizeOrder(o *UpgradeOrder) gin.H {
 	}
 }
 
-// RegisterPublicRoutes registers the GPTGET completion webhook.
+type publicChannelRow struct {
+	ID              uint   `gorm:"column:id" json:"id"`
+	Name            string `gorm:"column:name" json:"name"`
+	ProviderType    string `gorm:"column:provider_type" json:"provider_type"`
+	ChannelType     string `gorm:"column:channel_type" json:"channel_type"`
+	InteractionMode string `gorm:"column:interaction_mode" json:"interaction_mode"`
+}
+
+func loadActivePaymentChannels() []publicChannelRow {
+	var rows []publicChannelRow
+	_ = gormdb.DB.Table("payment_channels").
+		Select("id, name, provider_type, channel_type, interaction_mode").
+		Where("is_active = ? AND deleted_at IS NULL", true).
+		Order("sort_order DESC, id ASC").
+		Find(&rows).Error
+	return rows
+}
+
+func submitOrderToGptget(ctx context.Context, app *container.Container, host, scheme string, order *UpgradeOrder) error {
+	if order.UpstreamOrderNo != "" {
+		return nil
+	}
+	var quote UpgradeQuote
+	if err := gormdb.DB.Where("agent_quote_id = ?", order.AgentQuoteID).First(&quote).Error; err != nil {
+		return errors.New("关联报价不存在")
+	}
+	conn, err := loadGptgetConn(app)
+	if err != nil {
+		return err
+	}
+	callbackURL := fmt.Sprintf("%s://%s/api/v1/hooks/gptget-upgrade", scheme, host)
+	rawOrder, err := callGptget(ctx, conn, http.MethodPost, "/orders", map[string]any{
+		"request_id":                  "upg-buy-" + order.LocalOrderNo,
+		"external_order_no":           order.LocalOrderNo,
+		"sku_id":                      quote.UpstreamSKUID,
+		"expected_unit_price":         quote.SupplyPrice,
+		"currency":                    "CNY",
+		"upgrade_quote":               quote.QuoteToken,
+		"upgrade_session":             quote.SessionPayload,
+		"upgrade_consent":             true,
+		"issue_redemption_receipt":    true,
+		"callback_url":                callbackURL,
+		"notify_redemption_completed": true,
+	}, defaultTimeout)
+	if err != nil {
+		order.ProgressStatus = "failed"
+		order.LastError = err.Error()
+		order.UpdatedAt = time.Now()
+		_ = gormdb.DB.Save(order).Error
+		return err
+	}
+	var upResp struct {
+		OrderNo           string `json:"order_no"`
+		Code              string `json:"code"`
+		CodeRevision      int    `json:"code_revision"`
+		ProgressStatus    string `json:"progress_status"`
+		RedemptionReceipt string `json:"redemption_receipt"`
+	}
+	_ = json.Unmarshal(rawOrder, &upResp)
+	if upResp.CodeRevision <= 0 {
+		upResp.CodeRevision = 1
+	}
+	if upResp.ProgressStatus == "" {
+		upResp.ProgressStatus = "processing"
+	}
+	now := time.Now()
+	_ = gormdb.DB.Model(&quote).Updates(map[string]any{
+		"consumed_at":     now,
+		"session_payload": "",
+	}).Error
+	order.UpstreamOrderNo = upResp.OrderNo
+	order.UpstreamCode = upResp.Code
+	order.UpstreamCodeRevision = upResp.CodeRevision
+	order.RedemptionReceipt = upResp.RedemptionReceipt
+	order.ProgressStatus = upResp.ProgressStatus
+	order.LastError = ""
+	order.UpdatedAt = now
+	_ = gormdb.DB.Save(order).Error
+	return nil
+}
+
+// RegisterPublicRoutes registers public (no-login-required) upgrade endpoints + completion webhook.
 func RegisterPublicRoutes(public *gin.RouterGroup, app *container.Container) {
 	public.POST("/hooks/gptget-upgrade", func(c *gin.Context) {
 		body, err := io.ReadAll(io.LimitReader(c.Request.Body, 1*1024*1024))
@@ -292,7 +378,6 @@ func RegisterPublicRoutes(public *gin.RouterGroup, app *container.Container) {
 			OrderNo         string `json:"order_no"`
 			ExternalOrderNo string `json:"external_order_no"`
 			Status          string `json:"status"`
-			Reason          string `json:"reason"`
 		}
 		if err := json.Unmarshal(body, &evt); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"ok": false})
@@ -309,15 +394,9 @@ func RegisterPublicRoutes(public *gin.RouterGroup, app *container.Container) {
 		}
 		c.JSON(http.StatusOK, gin.H{"ok": true})
 	})
-}
 
-// RegisterUserRoutes registers logged-in user endpoints for GPT upgrade.
-func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
-	group.POST("/gpt-upgrade/check", func(c *gin.Context) {
-		uid, ok := ginutil.GetUserID(c)
-		if !ok {
-			return
-		}
+	// Public check: NO login required!
+	public.POST("/public/gpt-upgrade/check", func(c *gin.Context) {
 		var req struct {
 			Session string `json:"session"`
 		}
@@ -389,7 +468,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			agentQuoteID := "aq_" + randomHex(12)
 			rec := UpgradeQuote{
 				AgentQuoteID:      agentQuoteID,
-				UserID:            uid,
+				UserID:            c.GetUint("user_id"),
 				Email:             checked.Email,
 				CurrentPlan:       checked.CurrentPlan,
 				CurrentLabel:      checked.CurrentLabel,
@@ -426,17 +505,17 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			"options":                options,
 			"unavailable":            checked.QuoteErrors,
 			"message":                checked.Message,
+			"payment_channels":       loadActivePaymentChannels(),
 		})
 	})
 
-	group.POST("/gpt-upgrade/order", func(c *gin.Context) {
-		uid, ok := ginutil.GetUserID(c)
-		if !ok {
-			return
-		}
+	// Public pay: supports Alipay, USDT, and (if logged in) wallet balance!
+	public.POST("/public/gpt-upgrade/pay", func(c *gin.Context) {
 		var req struct {
 			AgentQuoteID string `json:"agent_quote_id"`
 			Confirmed    bool   `json:"confirmed"`
+			ChannelID    uint   `json:"channel_id"`
+			UseBalance   bool   `json:"use_balance"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.AgentQuoteID) == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"status_code": 400, "msg": "缺少报价 ID"})
@@ -446,9 +525,13 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			c.JSON(http.StatusBadRequest, gin.H{"status_code": 400, "msg": "请先核对当前套餐、目标档位与价格并勾选确认"})
 			return
 		}
+		if req.ChannelID == 0 && !req.UseBalance {
+			c.JSON(http.StatusBadRequest, gin.H{"status_code": 400, "msg": "请选择支付方式（支付宝 / USDT）"})
+			return
+		}
 
 		var quote UpgradeQuote
-		if err := gormdb.DB.Where("agent_quote_id = ? AND user_id = ?", strings.TrimSpace(req.AgentQuoteID), uid).First(&quote).Error; err != nil {
+		if err := gormdb.DB.Where("agent_quote_id = ?", strings.TrimSpace(req.AgentQuoteID)).First(&quote).Error; err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"status_code": 404, "msg": "报价不存在或已失效，请重新查价"})
 			return
 		}
@@ -467,131 +550,125 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			return
 		}
 
-		// Check user wallet balance first
-		acc, err := app.WalletService.GetAccount(uid)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"status_code": 500, "msg": "查询站内钱包余额失败"})
-			return
-		}
-		if acc.Balance.Decimal.LessThan(retailDec) {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"status_code": 400,
-				"msg":         fmt.Sprintf("站内钱包余额不足（当前 ¥%s，本次需要 ¥%s），请先前往个人中心充值", acc.Balance.Decimal.StringFixed(2), retailDec.StringFixed(2)),
-			})
-			return
-		}
-
 		localOrderNo := "UPG" + time.Now().Format("20060102150405") + strings.ToUpper(randomHex(3))
-
-		// Deduct retail_price from user wallet
-		if _, _, err := app.WalletService.AdminAdjustBalance(walletcontract.AdjustBalanceInput{
-			UserID:   uid,
-			Delta:    money.FromDecimal(retailDec.Neg()),
-			Currency: "CNY",
-			Remark:   fmt.Sprintf("GPT 套餐升级扣款 (%s → %s) %s", quote.CurrentLabel, quote.TargetLabel, localOrderNo),
-		}); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"status_code": 400, "msg": "扣减站内钱包余额失败：" + err.Error()})
+		accessToken := randomHex(16)
+		exp := quote.ExpiresAt
+		now := time.Now()
+		localOrder := orderdomain.Order{
+			OrderNo:        localOrderNo,
+			UserID:         c.GetUint("user_id"),
+			GuestEmail:     quote.Email,
+			Status:         "pending_payment",
+			Currency:       "CNY",
+			OriginalAmount: money.FromDecimal(retailDec),
+			TotalAmount:    money.FromDecimal(retailDec),
+			ExpiresAt:      &exp,
+			ClientIP:       c.ClientIP(),
+			CreatedAt:      now,
+			UpdatedAt:      now,
+		}
+		if err := gormdb.DB.Create(&localOrder).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"status_code": 500, "msg": "创建订单失败"})
 			return
 		}
 
-		conn, err := loadGptgetConn(app)
+		payRes, err := app.PaymentService.CreatePayment(paymentapp.CreatePaymentInput{
+			OrderID:    localOrder.ID,
+			ChannelID:  req.ChannelID,
+			UseBalance: req.UseBalance && localOrder.UserID > 0,
+			ClientIP:   c.ClientIP(),
+			Context:    c.Request.Context(),
+		})
 		if err != nil {
-			_, _, _ = app.WalletService.AdminAdjustBalance(walletcontract.AdjustBalanceInput{
-				UserID: uid, Delta: money.FromDecimal(retailDec), Currency: "CNY",
-				Remark: "GPT 套餐升级上游未配置退回 " + localOrderNo,
-			})
-			c.JSON(http.StatusServiceUnavailable, gin.H{"status_code": 503, "msg": err.Error()})
+			_ = gormdb.DB.Model(&localOrder).Update("status", "canceled").Error
+			c.JSON(http.StatusBadRequest, gin.H{"status_code": 400, "msg": "发起支付失败：" + err.Error()})
 			return
 		}
+
+		var payID uint
+		if payRes.Payment != nil {
+			payID = payRes.Payment.ID
+		}
+		upgOrder := UpgradeOrder{
+			LocalOrderID:   localOrder.ID,
+			LocalOrderNo:   localOrderNo,
+			AccessToken:    accessToken,
+			PaymentID:      payID,
+			UserID:         localOrder.UserID,
+			AgentQuoteID:   quote.AgentQuoteID,
+			Email:          quote.Email,
+			CurrentLabel:   quote.CurrentLabel,
+			Target:         quote.Target,
+			TargetLabel:    quote.TargetLabel,
+			SupplyPrice:    quote.SupplyPrice,
+			RetailPrice:    quote.RetailPrice,
+			Currency:       "CNY",
+			ProgressStatus: "pending_pay",
+			CreatedAt:      now,
+			UpdatedAt:      now,
+		}
+		_ = gormdb.DB.Create(&upgOrder).Error
 
 		scheme := "https"
 		if c.Request.TLS == nil && !strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
 			scheme = "http"
 		}
-		callbackURL := fmt.Sprintf("%s://%s/api/v1/hooks/gptget-upgrade", scheme, c.Request.Host)
 
-		ctx, cancel := context.WithTimeout(c.Request.Context(), defaultTimeout)
-		defer cancel()
-		rawOrder, err := callGptget(ctx, conn, http.MethodPost, "/orders", map[string]any{
-			"request_id":                  "upg-buy-" + localOrderNo,
-			"external_order_no":           localOrderNo,
-			"sku_id":                      quote.UpstreamSKUID,
-			"expected_unit_price":         quote.SupplyPrice,
-			"currency":                    "CNY",
-			"upgrade_quote":               quote.QuoteToken,
-			"upgrade_session":             quote.SessionPayload,
-			"upgrade_consent":             true,
-			"issue_redemption_receipt":    true,
-			"callback_url":                callbackURL,
-			"notify_redemption_completed": true,
-		}, defaultTimeout)
-		if err != nil {
-			// Roll back user's wallet deduction because upstream order did not succeed
-			_, _, _ = app.WalletService.AdminAdjustBalance(walletcontract.AdjustBalanceInput{
-				UserID: uid, Delta: money.FromDecimal(retailDec), Currency: "CNY",
-				Remark: "GPT 套餐升级下单失败自动退回 " + localOrderNo,
+		if payRes.OrderPaid {
+			ctx, cancel := context.WithTimeout(c.Request.Context(), defaultTimeout)
+			_ = submitOrderToGptget(ctx, app, c.Request.Host, scheme, &upgOrder)
+			cancel()
+			response.Success(c, gin.H{
+				"paid":         true,
+				"access_token": accessToken,
+				"order":        sanitizeOrder(&upgOrder),
 			})
-			c.JSON(http.StatusBadGateway, gin.H{"status_code": 502, "msg": "提交升级订单失败（已退回余额）：" + err.Error()})
 			return
 		}
 
-		var upResp struct {
-			OrderNo           string `json:"order_no"`
-			Code              string `json:"code"`
-			CodeRevision      int    `json:"code_revision"`
-			ProgressStatus    string `json:"progress_status"`
-			RedemptionReceipt string `json:"redemption_receipt"`
+		payInfo := gin.H{
+			"payment_id": payID,
+			"amount":     quote.RetailPrice,
+			"currency":   "CNY",
+			"expires_at": exp.Format(time.RFC3339),
 		}
-		_ = json.Unmarshal(rawOrder, &upResp)
-		if upResp.CodeRevision <= 0 {
-			upResp.CodeRevision = 1
+		if payRes.Payment != nil {
+			payInfo["qr_code"] = payRes.Payment.QRCode
+			payInfo["pay_url"] = payRes.Payment.PayURL
+			payInfo["interaction_mode"] = payRes.Payment.InteractionMode
+			payInfo["channel_type"] = payRes.Payment.ChannelType
 		}
-		if upResp.ProgressStatus == "" {
-			upResp.ProgressStatus = "processing"
-		}
-
-		now := time.Now()
-		// Clear temporary session payload immediately
-		_ = gormdb.DB.Model(&quote).Updates(map[string]any{
-			"consumed_at":     now,
-			"session_payload": "",
-		}).Error
-
-		order := UpgradeOrder{
-			LocalOrderNo:         localOrderNo,
-			UserID:               uid,
-			AgentQuoteID:         quote.AgentQuoteID,
-			Email:                quote.Email,
-			CurrentLabel:         quote.CurrentLabel,
-			Target:               quote.Target,
-			TargetLabel:          quote.TargetLabel,
-			SupplyPrice:          quote.SupplyPrice,
-			RetailPrice:          quote.RetailPrice,
-			Currency:             "CNY",
-			UpstreamOrderNo:      upResp.OrderNo,
-			UpstreamCode:         upResp.Code,
-			UpstreamCodeRevision: upResp.CodeRevision,
-			RedemptionReceipt:    upResp.RedemptionReceipt,
-			ProgressStatus:       upResp.ProgressStatus,
-			CreatedAt:            now,
-			UpdatedAt:            now,
-		}
-		_ = gormdb.DB.Create(&order).Error
-		response.Success(c, sanitizeOrder(&order))
+		response.Success(c, gin.H{
+			"paid":         false,
+			"access_token": accessToken,
+			"payment":      payInfo,
+			"order":        sanitizeOrder(&upgOrder),
+		})
 	})
 
-	group.GET("/gpt-upgrade/orders/:order_no", func(c *gin.Context) {
-		uid, ok := ginutil.GetUserID(c)
-		if !ok {
-			return
-		}
+	// Public poll: checks payment status -> auto submits to GPTGET -> polls GPTGET -> auto-refunds agent upstream wallet
+	public.GET("/public/gpt-upgrade/orders/:order_no", func(c *gin.Context) {
+		token := strings.TrimSpace(c.Query("token"))
 		var order UpgradeOrder
-		if err := gormdb.DB.Where("local_order_no = ? AND user_id = ?", strings.TrimSpace(c.Param("order_no")), uid).First(&order).Error; err != nil {
+		if err := gormdb.DB.Where("local_order_no = ? AND access_token = ?", strings.TrimSpace(c.Param("order_no")), token).First(&order).Error; err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"status_code": 404, "msg": "升级订单不存在"})
 			return
 		}
 
-		// Poll upstream if still in progress or awaiting release/refund
+		if order.ProgressStatus == "pending_pay" && order.LocalOrderID > 0 {
+			var status string
+			_ = gormdb.DB.Table("orders").Select("status").Where("id = ?", order.LocalOrderID).Scan(&status).Error
+			if status == "paid" || status == "processing" || status == "delivered" || status == "completed" {
+				scheme := "https"
+				if c.Request.TLS == nil && !strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
+					scheme = "http"
+				}
+				ctx, cancel := context.WithTimeout(c.Request.Context(), defaultTimeout)
+				_ = submitOrderToGptget(ctx, app, c.Request.Host, scheme, &order)
+				cancel()
+			}
+		}
+
 		shouldPoll := order.UpstreamOrderNo != "" &&
 			order.ProgressStatus != "completed" &&
 			!order.UpstreamRefunded &&
@@ -639,8 +716,6 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 						if up.FinancialStatus == "refunded" {
 							order.UpstreamRefunded = true
 						}
-
-						// Auto-refund to agent's upstream GPTGET wallet when released(refund_only) & can_refund (except session_expired)
 						if order.ReleaseStatus == "released" && order.ReleaseMode == "refund_only" && order.CanRefund && !order.UpstreamRefunded && order.FailureReason != "session_expired" {
 							rctx, rcancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 							_, rerr := callGptget(rctx, conn, http.MethodPost, "/orders/"+url.PathEscape(order.UpstreamOrderNo)+"/refund", map[string]any{
@@ -664,13 +739,10 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 		response.Success(c, sanitizeOrder(&order))
 	})
 
-	group.POST("/gpt-upgrade/orders/:order_no/pause", func(c *gin.Context) {
-		uid, ok := ginutil.GetUserID(c)
-		if !ok {
-			return
-		}
+	public.POST("/public/gpt-upgrade/orders/:order_no/pause", func(c *gin.Context) {
+		token := strings.TrimSpace(c.Query("token"))
 		var order UpgradeOrder
-		if err := gormdb.DB.Where("local_order_no = ? AND user_id = ?", strings.TrimSpace(c.Param("order_no")), uid).First(&order).Error; err != nil {
+		if err := gormdb.DB.Where("local_order_no = ? AND access_token = ?", strings.TrimSpace(c.Param("order_no")), token).First(&order).Error; err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"status_code": 404, "msg": "升级订单不存在"})
 			return
 		}
@@ -699,11 +771,8 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 		response.Success(c, sanitizeOrder(&order))
 	})
 
-	group.POST("/gpt-upgrade/orders/:order_no/supplement", func(c *gin.Context) {
-		uid, ok := ginutil.GetUserID(c)
-		if !ok {
-			return
-		}
+	public.POST("/public/gpt-upgrade/orders/:order_no/supplement", func(c *gin.Context) {
+		token := strings.TrimSpace(c.Query("token"))
 		var req struct {
 			Session     string `json:"session"`
 			Email       string `json:"email"`
@@ -714,7 +783,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			return
 		}
 		var order UpgradeOrder
-		if err := gormdb.DB.Where("local_order_no = ? AND user_id = ?", strings.TrimSpace(c.Param("order_no")), uid).First(&order).Error; err != nil {
+		if err := gormdb.DB.Where("local_order_no = ? AND access_token = ?", strings.TrimSpace(c.Param("order_no")), token).First(&order).Error; err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"status_code": 404, "msg": "升级订单不存在"})
 			return
 		}
@@ -722,9 +791,7 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			c.JSON(http.StatusBadRequest, gin.H{"status_code": 400, "msg": "缺少上游核销码，无法补交"})
 			return
 		}
-
 		client := &http.Client{Timeout: 20 * time.Second}
-		// 1. Verify latest version
 		vBody, _ := json.Marshal(map[string]any{"code": order.UpstreamCode})
 		vResp, err := client.Post(redeemAPIRoot+"/verify", "application/json", bytes.NewReader(vBody))
 		if err != nil {
@@ -749,8 +816,6 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 			c.JSON(http.StatusConflict, gin.H{"status_code": 409, "msg": msg})
 			return
 		}
-
-		// 2. Submit with receipt (or cross_device)
 		payload := map[string]any{
 			"code":    order.UpstreamCode,
 			"version": verified.Data.Version,
@@ -801,3 +866,6 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 		response.Success(c, sanitizeOrder(&order))
 	})
 }
+
+// RegisterUserRoutes is kept for backward compatibility (all routes now live under public).
+func RegisterUserRoutes(_ *gin.RouterGroup, _ *container.Container) {}
