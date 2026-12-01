@@ -431,14 +431,15 @@ onUnmounted(stopPolling)
 </script>
 
 <style scoped>
-.gupg { padding: 4px 0 12px; }
+.gupg, .gupg * { box-sizing: border-box; }
+.gupg { width: 100%; padding: 4px 0 12px; }
 .gupg__stepper {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
-  padding: 10px 12px; margin-bottom: 14px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 16px; margin-bottom: 14px; border-radius: 12px;
   background: var(--x-surface-soft, rgba(127, 127, 127, 0.06));
-  font-size: 11px; color: var(--x-ink-3, #6b7280);
+  font-size: 12px; color: var(--x-ink-3, #6b7280);
 }
-.gupg__step { display: flex; align-items: center; gap: 5px; font-weight: 500; }
+.gupg__step { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; white-space: nowrap; }
 .gupg__dot {
   width: 17px; height: 17px; border-radius: 999px;
   background: rgba(127, 127, 127, 0.2);
