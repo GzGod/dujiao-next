@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"github.com/dujiao-next/internal/app/container"
+	"github.com/dujiao-next/internal/bootstrap/gptupgrade"
 	"github.com/dujiao-next/internal/app/httpserver/middleware"
 	affiliatebootstrap "github.com/dujiao-next/internal/bootstrap/affiliate"
 	fulfillmentwiring "github.com/dujiao-next/internal/bootstrap/fulfillment"
@@ -161,6 +162,7 @@ func registerAdminRoutes(
 
 	// 订单管理
 	ordertransport.RegisterAdminRoutes(authorized, adminOrderHandler)
+	gptupgrade.RegisterAdminRoutes(authorized, c)
 	authorized.GET("/order-risk/redemption-evidence", redemptionEvidenceListHandler(c.OrderStore))
 	ordertransport.RegisterAdminRefundWriteRoutes(authorized, adminOrderRefundHandler)
 	ordertransport.RegisterAdminRefundRoutes(authorized, adminOrderRefundHandler)

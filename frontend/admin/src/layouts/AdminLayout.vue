@@ -163,6 +163,12 @@ const navGroups = computed<NavGroup[]>(() => {
           permission: 'GET:/admin/procurement-orders',
         },
         {
+          label: '上游对账账本',
+          to: '/upstream-reconciliation',
+          icon: Package,
+          permission: 'GET:/admin/procurement-orders',
+        },
+        {
           label: t('admin.navItems.paymentChannels'),
           to: '/payment-channels',
           icon: CreditCard,

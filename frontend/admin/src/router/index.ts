@@ -311,6 +311,12 @@ const routes = [
         meta: { permission: 'GET:/admin/procurement-orders' },
       },
       {
+        path: 'upstream-reconciliation',
+        name: 'upstream-reconciliation',
+        component: () => import('@/views/admin/UpstreamReconciliation.vue'),
+        meta: { permission: 'GET:/admin/procurement-orders' },
+      },
+      {
         path: 'reconciliation',
         name: 'reconciliation',
         component: () => import('@/views/admin/Reconciliation.vue'),

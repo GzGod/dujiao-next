@@ -869,3 +869,57 @@ func RegisterPublicRoutes(public *gin.RouterGroup, app *container.Container) {
 
 // RegisterUserRoutes is kept for backward compatibility (all routes now live under public).
 func RegisterUserRoutes(_ *gin.RouterGroup, _ *container.Container) {}
+
+// RegisterAdminRoutes registers read-only GPTGET reconciliation ledger proxy routes for Admin.
+func RegisterAdminRoutes(admin *gin.RouterGroup, app *container.Container) {
+	proxyGet := func(c *gin.Context, resource string) {
+		conn, err := loadGptgetConn(app)
+		if err != nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status_code": 503, "msg": err.Error()})
+			return
+		}
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 20*time.Second)
+		defer cancel()
+		raw, err := callGptget(ctx, conn, http.MethodGet, resource, nil, 20*time.Second)
+		if err != nil {
+			var apiErr *gptgetAPIError
+			if errors.As(err, &apiErr) {
+				status := apiErr.Status
+				if status < 400 || status >= 600 || status == http.StatusUnauthorized {
+					status = http.StatusBadGateway
+				}
+				c.JSON(status, gin.H{"status_code": status, "msg": apiErr.Error(), "error_code": apiErr.Code})
+				return
+			}
+			c.JSON(http.StatusBadGateway, gin.H{"status_code": 502, "msg": "查询上游对账账本失败：" + err.Error()})
+			return
+		}
+		var data any
+		if err := json.Unmarshal(raw, &data); err != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"status_code": 502, "msg": "解析上游对账数据失败"})
+			return
+		}
+		response.Success(c, data)
+	}
+
+	admin.GET("/upstream-reconciliation/periods", func(c *gin.Context) {
+		proxyGet(c, "/account/reconciliation/periods")
+	})
+
+	admin.GET("/upstream-reconciliation/periods/:period_no", func(c *gin.Context) {
+		periodNo := strings.TrimSpace(c.Param("period_no"))
+		if periodNo == "" {
+			periodNo = "current"
+		}
+		proxyGet(c, "/account/reconciliation/periods/"+url.PathEscape(periodNo))
+	})
+
+	admin.GET("/upstream-reconciliation/orders/:reference", func(c *gin.Context) {
+		ref := strings.TrimSpace(c.Param("reference"))
+		if ref == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"status_code": 400, "msg": "请输入要反查的单号"})
+			return
+		}
+		proxyGet(c, "/account/reconciliation/orders/"+url.PathEscape(ref))
+	})
+}
