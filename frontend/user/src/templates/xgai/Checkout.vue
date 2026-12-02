@@ -203,6 +203,16 @@
               <div v-else-if="requiresOnlineChannel && paymentChannels.length === 0" class="xck__channels-empty">{{ t('checkout.noPaymentChannels') }}</div>
             </template>
             <div v-if="!requiresOnlineChannel" class="xck__wallet-covers">{{ t('checkout.walletCoversAll') }}</div>
+            <SplitAlipayRechargeCard
+              :order-total="Number(previewTotal || 0)"
+              :wallet-balance="Number(walletBalance || 0)"
+              :is-authenticated="userAuthStore.isAuthenticated"
+              :alipay-channel-id="alipayChannelId"
+              :currency="previewCurrency"
+              :chunk-limit="1000"
+              @login="handleSplitRechargeLogin"
+              @balance-updated="refreshWalletAfterSplitRecharge"
+            />
           </div>
 
           <label class="xck__agreement">
@@ -228,12 +238,15 @@
 </template>
 
 <script setup lang="ts">
-import { watch, ref, nextTick, onBeforeUnmount } from 'vue'
+import { computed, watch, ref, nextTick, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Package, ShoppingCart } from 'lucide-vue-next'
 import ImageCaptcha from '../../components/captcha/ImageCaptcha.vue'
 import TurnstileCaptcha from '../../components/captcha/TurnstileCaptcha.vue'
+import SplitAlipayRechargeCard from '../../components/SplitAlipayRechargeCard.vue'
 import CheckoutManualForm from '../../components/checkout/CheckoutManualForm.vue'
+import { walletAPI } from '../../api'
 import InlinePayment from './components/InlinePayment.vue'
 import { dissolvePaymentPanel } from '../../utils/paymentDust'
 import XgaiCheckoutSteps from './components/XgaiCheckoutSteps.vue'
@@ -315,6 +328,37 @@ const {
 } = useCheckout({ buyNow: props.embedded, requireAgreement: true, existingOrder: () => createdFingerprint === orderFingerprint() ? createdPayment.value : null, onCreated: props.embedded ? onOrderCreated : undefined })
 
 watch(submitting, value => emit('busy', value))
+
+const router = useRouter()
+const alipayChannelId = computed(() => {
+  const ch = (paymentChannels.value || []).find(
+    (c: any) => String(c?.channel_type || '').toLowerCase().includes('alipay') || String(c?.provider_type || '').toLowerCase() === 'xorpay'
+  )
+  return ch ? Number(ch.id || 0) : 0
+})
+
+const handleSplitRechargeLogin = () => {
+  if (props.embedded) {
+    emit('login')
+  } else {
+    router.push('/auth/login')
+  }
+}
+
+const refreshWalletAfterSplitRecharge = async () => {
+  try {
+    const res = await walletAPI.account()
+    const bal = String((res.data?.data as { balance?: string | number } | undefined)?.balance ?? '')
+    if (bal !== '') {
+      walletBalance.value = bal
+      if (Number(bal) >= Number(previewTotal.value || 0)) {
+        useBalance.value = true
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
 
 void guestImageCaptchaRef
 void guestTurnstileRef
