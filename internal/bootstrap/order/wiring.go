@@ -63,8 +63,8 @@ func NewAdminRefundHandler(c *container.Container) *ordertransport.AdminRefundHa
 		orderAdminOrderLookupAdapter{orders: c.OrderStore},
 		orderAdminStatusEmailAdapter{queue: c.QueueClient},
 	)
-	if c != nil && c.ProcurementService != nil {
-		procSvc := c.ProcurementService
+	if c != nil && c.ProcurementOrderService != nil {
+		procSvc := c.ProcurementOrderService
 		h.OnOrderRefunded = func(order *orderdomain.Order) {
 			if order == nil {
 				return
