@@ -13,14 +13,14 @@
       <b>{{ t('checkout.title') }}</b>
     </nav>
 
-    <div v-if="!embedded" class="x-container xck__head">
-      <h1>{{ t('checkout.title') }}</h1>
-      <p class="xck__sub">{{ t('checkout.subtitle') }}</p>
-    </div>
-
-    <!-- 步骤条 -->
-    <div v-if="!embedded" class="x-container xck__steps">
-      <XgaiCheckoutSteps current="checkout" :skip-cart="isBuyNowMode" />
+    <div v-if="!embedded" class="x-container xck__topbar">
+      <div class="xck__head">
+        <h1>{{ t('checkout.title') }}</h1>
+        <p class="xck__sub">{{ t('checkout.subtitle') }}</p>
+      </div>
+      <div class="xck__steps">
+        <XgaiCheckoutSteps current="checkout" :skip-cart="isBuyNowMode" />
+      </div>
     </div>
 
     <!-- 空车 -->
@@ -72,6 +72,65 @@
           :get-manual-field-placeholder="getManualFieldPlaceholder"
           :manual-field-error="manualFieldError"
         />
+
+        <!-- 支付方式（左栏核心操作区，内嵌模式通过 order:2 保持原位） -->
+        <section class="xck__card xck__pay-section">
+          <h3>{{ t('checkout.paymentMethod') }}</h3>
+
+          <!-- 钱包余额 -->
+          <div v-if="showBalanceOption" class="xck__wallet">
+            <div>
+              <small>{{ t('payment.walletBalanceLabel') }}</small>
+              <b>{{ walletLoading ? t('common.loading') : formatPrice(walletBalance, previewCurrency) }}</b>
+            </div>
+            <label>
+              <input v-model="useBalance" type="checkbox" :disabled="walletOnlyPayment" />
+              {{ t('payment.useBalance') }}
+            </label>
+            <div v-if="walletOnlyPayment" class="is-warn">{{ t('payment.walletOnlyHint') }}</div>
+            <div v-if="useBalance" class="xck__wallet-detail">
+              <div>{{ t('payment.walletDeductLabel') }}：{{ expectedWalletPaidDisplay }}</div>
+              <div v-if="!walletOnlyPayment">{{ t('payment.onlinePayLabel') }}：{{ expectedOnlinePayDisplay }}</div>
+              <div v-if="walletOnlyPayment && expectedOnlinePayCents > 0" class="is-warn">{{ t('payment.walletInsufficientHint') }}</div>
+            </div>
+          </div>
+
+          <template v-if="!walletOnlyPayment">
+            <div v-if="requiresOnlineChannel && paymentChannels.length > 0" class="xck__channels">
+              <button
+                v-for="channel in paymentChannels"
+                :key="channel.id"
+                type="button"
+                :aria-label="channel.name"
+                :aria-pressed="selectedChannelId === channel.id"
+                :class="{ 'is-active': selectedChannelId === channel.id && !isChannelDisabledForAmount(channel), 'is-disabled': isChannelDisabledForAmount(channel) }"
+                :disabled="isChannelDisabledForAmount(channel)"
+                :title="isChannelDisabledForAmount(channel) ? channelAmountLimitHint(channel) : channel.name"
+                @click="handleSelectChannel(channel)"
+              >
+                <template v-if="String(channel.channel_type).includes('alipay')">
+                  <img src="/images/payments/alipay.ico" alt="" /><span class="xck__channel-name">{{ channel.name }}</span>
+                </template>
+                <span v-else-if="/usdt|usdc|crypto|epusdt|bepusdt|tokenpay/i.test([channel.name, channel.provider_type, channel.channel_type].join(' '))" class="xck__coin-pair" aria-hidden="true"><img src="/images/payments/usdt.svg" alt="" /><span>/</span><img src="/images/payments/usdc.svg" alt="" /><b class="xck__coin-label">USDT / USDC</b></span>
+                <template v-else><img v-if="channel.icon" :src="getImageUrl(channel.icon)" alt="" /><span>{{ channel.name }}</span></template>
+                <small v-if="channel.fee_policy === 'customer_surcharge'" class="is-warn">{{ t('payment.feeLabel') }}：{{ formatChannelFeeRate(channel) }}</small>
+                <small v-if="isChannelDisabledForAmount(channel)" class="is-warn">{{ channelAmountLimitHint(channel) }}</small>
+              </button>
+            </div>
+            <div v-else-if="requiresOnlineChannel && paymentChannels.length === 0" class="xck__channels-empty">{{ t('checkout.noPaymentChannels') }}</div>
+          </template>
+          <div v-if="!requiresOnlineChannel" class="xck__wallet-covers">{{ t('checkout.walletCoversAll') }}</div>
+          <SplitAlipayRechargeCard
+            :order-total="Number(previewTotal || 0)"
+            :wallet-balance="Number(walletBalance || 0)"
+            :is-authenticated="userAuthStore.isAuthenticated"
+            :alipay-channel-id="alipayChannelId"
+            :currency="previewCurrency"
+            :chunk-limit="2000"
+            @login="handleSplitRechargeLogin"
+            @balance-updated="refreshWalletAfterSplitRecharge"
+          />
+        </section>
 
         <!-- 优惠码 -->
         <section v-if="!isResellerTenant" class="xck__card" :class="{ 'xck__coupon--compact': embedded }">
@@ -140,9 +199,9 @@
             <div v-if="!embedded"><span>{{ t('cart.itemsCount') }}</span><span>{{ totalItems }}</span></div>
             <div v-if="!embedded"><span>{{ t('checkout.previewOriginal') }}</span><span>{{ formatPrice(previewOriginal, previewCurrency) }}</span></div>
             <template v-if="!isResellerTenant">
-              <div v-if="!embedded || hasPositiveAmount(previewCoupon)"><span>{{ t('checkout.previewCoupon') }}</span><span :class="{ 'is-blue': hasPositiveAmount(previewCoupon) }">{{ formatDiscountPrice(previewCoupon, previewCurrency) }}</span></div>
-              <div v-if="!embedded || hasPositiveAmount(previewPromotion)"><span>{{ t('checkout.previewPromotion') }}</span><span :class="{ 'is-blue': hasPositiveAmount(previewPromotion) }">{{ formatDiscountPrice(previewPromotion, previewCurrency) }}</span></div>
-              <div v-if="!embedded || hasPositiveAmount(previewWholesale)"><span>{{ t('checkout.previewWholesale') }}</span><span :class="{ 'is-green': hasPositiveAmount(previewWholesale) }">{{ formatDiscountPrice(previewWholesale, previewCurrency) }}</span></div>
+              <div v-if="hasPositiveAmount(previewCoupon)"><span>{{ t('checkout.previewCoupon') }}</span><span class="is-blue">{{ formatDiscountPrice(previewCoupon, previewCurrency) }}</span></div>
+              <div v-if="hasPositiveAmount(previewPromotion)"><span>{{ t('checkout.previewPromotion') }}</span><span class="is-blue">{{ formatDiscountPrice(previewPromotion, previewCurrency) }}</span></div>
+              <div v-if="hasPositiveAmount(previewWholesale)"><span>{{ t('checkout.previewWholesale') }}</span><span class="is-green">{{ formatDiscountPrice(previewWholesale, previewCurrency) }}</span></div>
             </template>
             <div v-if="Number(previewMemberDiscount) > 0"><span>{{ t('checkout.previewMemberDiscount') }}</span><span class="is-gold">-{{ formatPrice(previewMemberDiscount, previewCurrency) }}</span></div>
             <div v-if="needInvoice && hasPositiveAmount(previewInvoiceFee)"><span>发票税费 (6%)</span><span>+{{ formatPrice(previewInvoiceFee, previewCurrency) }}</span></div>
@@ -155,65 +214,6 @@
 
           <div v-if="previewLoading || couponRefreshing" class="xck__preview-status">{{ previewStatusText }}</div>
           <div v-if="checkoutAlert" class="xck__alert" :class="checkoutAlert.level === 'error' ? 'is-error' : 'is-warn'">{{ checkoutAlert.message }}</div>
-
-          <!-- 支付方式 -->
-          <div class="xck__pay-section">
-            <h3>{{ t('checkout.paymentMethod') }}</h3>
-
-            <!-- 钱包余额 -->
-            <div v-if="showBalanceOption" class="xck__wallet">
-              <div>
-                <small>{{ t('payment.walletBalanceLabel') }}</small>
-                <b>{{ walletLoading ? t('common.loading') : formatPrice(walletBalance, previewCurrency) }}</b>
-              </div>
-              <label>
-                <input v-model="useBalance" type="checkbox" :disabled="walletOnlyPayment" />
-                {{ t('payment.useBalance') }}
-              </label>
-              <div v-if="walletOnlyPayment" class="is-warn">{{ t('payment.walletOnlyHint') }}</div>
-              <div v-if="useBalance" class="xck__wallet-detail">
-                <div>{{ t('payment.walletDeductLabel') }}：{{ expectedWalletPaidDisplay }}</div>
-                <div v-if="!walletOnlyPayment">{{ t('payment.onlinePayLabel') }}：{{ expectedOnlinePayDisplay }}</div>
-                <div v-if="walletOnlyPayment && expectedOnlinePayCents > 0" class="is-warn">{{ t('payment.walletInsufficientHint') }}</div>
-              </div>
-            </div>
-
-            <template v-if="!walletOnlyPayment">
-              <div v-if="requiresOnlineChannel && paymentChannels.length > 0" class="xck__channels">
-                <button
-                  v-for="channel in paymentChannels"
-                  :key="channel.id"
-                  type="button"
-                  :aria-label="channel.name"
-                  :aria-pressed="selectedChannelId === channel.id"
-                  :class="{ 'is-active': selectedChannelId === channel.id && !isChannelDisabledForAmount(channel), 'is-disabled': isChannelDisabledForAmount(channel) }"
-                  :disabled="isChannelDisabledForAmount(channel)"
-                  :title="isChannelDisabledForAmount(channel) ? channelAmountLimitHint(channel) : channel.name"
-                  @click="handleSelectChannel(channel)"
-                >
-                  <template v-if="embedded && String(channel.channel_type).includes('alipay')">
-                    <img src="/images/payments/alipay.ico" alt="" /><span class="xck__channel-name">{{ channel.name }}</span>
-                  </template>
-                  <span v-else-if="embedded && /usdt|usdc|crypto|epusdt|bepusdt|tokenpay/i.test([channel.name, channel.provider_type, channel.channel_type].join(' '))" class="xck__coin-pair" aria-hidden="true"><img src="/images/payments/usdt.svg" alt="" /><span>/</span><img src="/images/payments/usdc.svg" alt="" /><b class="xck__coin-label">USDT / USDC</b></span>
-                  <template v-else><img v-if="channel.icon" :src="getImageUrl(channel.icon)" alt="" /><span>{{ channel.name }}</span></template>
-                  <small v-if="channel.fee_policy === 'customer_surcharge'" class="is-warn">{{ t('payment.feeLabel') }}：{{ formatChannelFeeRate(channel) }}</small>
-                  <small v-if="isChannelDisabledForAmount(channel)" class="is-warn">{{ channelAmountLimitHint(channel) }}</small>
-                </button>
-              </div>
-              <div v-else-if="requiresOnlineChannel && paymentChannels.length === 0" class="xck__channels-empty">{{ t('checkout.noPaymentChannels') }}</div>
-            </template>
-            <div v-if="!requiresOnlineChannel" class="xck__wallet-covers">{{ t('checkout.walletCoversAll') }}</div>
-            <SplitAlipayRechargeCard
-              :order-total="Number(previewTotal || 0)"
-              :wallet-balance="Number(walletBalance || 0)"
-              :is-authenticated="userAuthStore.isAuthenticated"
-              :alipay-channel-id="alipayChannelId"
-              :currency="previewCurrency"
-              :chunk-limit="2000"
-              @login="handleSplitRechargeLogin"
-              @balance-updated="refreshWalletAfterSplitRecharge"
-            />
-          </div>
 
           <label class="xck__agreement">
             <input v-model="agreementAccepted" type="checkbox" :disabled="submitting" />
@@ -435,4 +435,20 @@ void formatChannelFixedFee
 .xck:has(.inline-pay) > [ref], .xck:has(.inline-pay) > .xck__gathering { height: 100%; }
 .xck:has(.inline-pay) > div:has(> .inline-pay) { height: 100%; }
 .xck__payment-panel { position: absolute; inset: 24px; height: auto !important; min-height: 0; }
+.xck__topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.xck__topbar .xck__head { margin: 0; padding: 0; }
+.xck__topbar .xck__steps { margin: 0; padding: 0; }
+.xck:not(.xck--embedded) .xck__layout { grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); align-items: start; gap: 20px; }
+.xck:not(.xck--embedded) .xck__aside { position: sticky; top: 84px; }
+.xck:not(.xck--embedded) .xck__pay-section { margin: 0; border-top: none; }
+.xck:not(.xck--embedded) .xck__pay-section h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; color: var(--x-ink); }
+.xck:not(.xck--embedded) .xck__channels { display: flex; flex-wrap: wrap; gap: 10px; }
+.xck:not(.xck--embedded) .xck__channels button { width: auto; min-height: 44px; padding: 8px 16px; border-radius: 12px; }
+.xck:not(.xck--embedded) .xck__channels img { width: 22px; height: 22px; }
+.xck:not(.xck--embedded) .xck__coin-pair { width: auto; gap: 6px; }
+@media(max-width: 900px) {
+  .xck__topbar { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .xck:not(.xck--embedded) .xck__layout { grid-template-columns: 1fr; }
+  .xck:not(.xck--embedded) .xck__aside { position: static; }
+}
 </style>

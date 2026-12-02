@@ -5,7 +5,7 @@
 - **服务器**：`root@166.88.97.164`
 - **主服务**：`aishop-live.service`（监听 `127.0.0.1:18320`）
 - **当前生效二进制**：`/usr/local/bin/aishop-home-banner`
-- **当前最高 systemd drop-in**：`/etc/systemd/system/aishop-live.service.d/100-home-banner.conf`
+- **当前最高 systemd drop-in**：`/etc/systemd/system/aishop-live.service.d/99z-home-banner.conf`（注意：systemd 按字典序加载，`100-*` 会排在 `99-*` 之前被覆盖，已更名为 `99z-home-banner.conf`）
 - **验证结果**：上线后验证 `systemctl is-active aishop-live` → `active`，`http://127.0.0.1:18320/` → `HTTP 200`
 
 ---
