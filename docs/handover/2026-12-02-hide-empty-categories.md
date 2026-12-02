@@ -25,3 +25,9 @@
 ```bash
 ssh root@166.88.97.164 'rm -f /etc/systemd/system/aishop-live.service.d/97-hide-empty-cats.conf && systemctl daemon-reload && systemctl restart aishop-live'
 ```
+
+## 2026-12-03 · 首页 Claude 与 Gemini 分组（Codex）
+
+- 主站公开目录返回 14 件商品，两款 Max 5X（ID 33、34）的分类均为 claude-accounts。原首页 Claude 标签依赖当前语言的标题；排序把 Claude、Gemini 和其他商品放在一起按价格排。
+- 修改 frontend/user/src/utils/aiBrand.ts 和 xgai/Home.vue，标签与排序共用商品分组，优先采用后台分类。使用主站目录数据验证，Claude 组依次为 31、32、33、34、40，然后才是 Gemini 39。
+- 新增 aiBrand.test.ts 回归用例，前端 85 项测试通过，生产构建成功。本次提交仅发布源码，未部署；无生产回滚操作。

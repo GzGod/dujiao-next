@@ -199,7 +199,7 @@ import ProductQuickBuy from '../../components/ProductQuickBuy.vue'
 import XgaiProductCard from './components/XgaiProductCard.vue'
 import GlassSegment from './components/GlassSegment.vue'
 import './styles/glass-commerce.css'
-import { detectAiBrand, sortByBrandThenPrice, isKycServiceProduct } from '../../utils/aiBrand'
+import { storefrontGroup, sortByBrandThenPrice } from '../../utils/aiBrand'
 import { maskEmail, parseChatgptSession, type PlanKind, type SessionCheckError, type SessionCheckResult } from '../../utils/chatgptSession'
 import '../xgai/styles/xgai-home.css'
 
@@ -225,17 +225,7 @@ const loading = ref(true)
 type Filter = 'all' | 'openai' | 'claude' | 'gemini' | 'kyc' | 'ip'
 const filter = ref<Filter>('all')
 const findByTitle = (pattern: RegExp) => products.value.filter(p => pattern.test(getLocalizedText(p.title))).sort((a,b) => Number(a.price_amount)-Number(b.price_amount))[0] || null
-const isKycProduct = isKycServiceProduct
-const matchesFilter = (p: any, f: Filter) => {
-  switch (f) {
-    case 'all': return true
-    case 'openai': return detectAiBrand(p) === 'openai' && !isKycProduct(p)
-    case 'claude': return !isKycProduct(p) && /claude/i.test(getLocalizedText(p.title))
-    case 'gemini': return p.category?.slug === 'gemini'
-    case 'kyc': return isKycProduct(p)
-    case 'ip': return p.category?.slug === 'ip' || p.slug === 'us-residential-ip-monthly'
-  }
-}
+const matchesFilter = (p: any, f: Filter) => f === 'all' || storefrontGroup(p) === f
 const filters = computed(() => {
   const allTabs: { value: Filter; label: string }[] = [
     { value: 'all', label: t('xgai.products.allProducts') },

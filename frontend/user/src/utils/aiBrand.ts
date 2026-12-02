@@ -6,7 +6,21 @@
 export type AiBrand = 'openai' | 'grok' | 'other'
 
 /** 品牌在商品中心的展示顺序：GPT 系列最前 */
-const BRAND_ORDER: AiBrand[] = ['openai', 'grok', 'other']
+const GROUP_ORDER = ['openai', 'claude', 'gemini', 'kyc', 'ip', 'grok', 'other'] as const
+type ProductGroup = typeof GROUP_ORDER[number]
+
+export function storefrontGroup(product: any): ProductGroup {
+  const slug = String(product?.category?.slug || '').trim().toLowerCase()
+  if (slug === 'claude-accounts' || slug === 'claude') return 'claude'
+  if (slug === 'openai' || slug === 'chatgpt') return 'openai'
+  if (slug === 'gemini' || slug === 'ip') return slug
+  if (/kyc|portal/.test(slug) || isKycServiceProduct(product)) return 'kyc'
+  const identity = [textOf(product?.title), textOf(product?.slug)].join(' ')
+  if (/claude/i.test(identity)) return 'claude'
+  if (/gemini/i.test(identity)) return 'gemini'
+  if (product?.slug === 'us-residential-ip-monthly') return 'ip'
+  return detectAiBrand(product)
+}
 
 const textOf = (value: unknown): string => {
   if (typeof value === 'string') return value
@@ -38,7 +52,7 @@ const priceOf = (product: any): number => {
 /** 同品牌放一起，GPT 在前；同品牌内按价格从低到高 */
 export const sortByBrandThenPrice = <T>(products: T[]): T[] =>
   products
-    .map((product, index) => ({ product, index, brand: BRAND_ORDER.indexOf(detectAiBrand(product)) }))
+    .map((product, index) => ({ product, index, brand: GROUP_ORDER.indexOf(storefrontGroup(product)) }))
     .sort((a, b) => a.brand - b.brand || priceOf(a.product) - priceOf(b.product) || a.index - b.index)
     .map((entry) => entry.product)
 
