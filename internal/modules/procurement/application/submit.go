@@ -12,6 +12,7 @@ import (
 	"github.com/dujiao-next/internal/logger"
 	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
 	procurementdomain "github.com/dujiao-next/internal/modules/procurement/domain"
+	"github.com/shopspring/decimal"
 )
 
 // SubmitToUpstream Worker 调用：向上游站点提交采购单
@@ -118,6 +119,45 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	resp, err := connection.CreateOrder(ctx, req)
 	if err != nil {
 		return s.handleSubmitFailure(procOrder, connection, fmt.Sprintf("upstream request error: %v", err), true)
+	}
+
+	// 若上游因供货价变动拒单（price_changed），实时拉取最新供货价：只要总成本 <= 本地售价（不亏本），自动按最新报价重提发货
+	if !resp.OK && strings.EqualFold(strings.TrimSpace(resp.ErrorCode), "price_changed") {
+		if fetcher, ok := connection.(procurementcontract.LivePriceFetcher); ok {
+			livePrice, liveCurrency, fetchErr := fetcher.FetchLiveSKUPrice(ctx, upstreamSKUID)
+			if fetchErr == nil && strings.TrimSpace(livePrice) != "" {
+				if unitDec, parseErr := decimal.NewFromString(strings.TrimSpace(livePrice)); parseErr == nil && unitDec.IsPositive() {
+					qty := item.Quantity
+					if qty <= 0 {
+						qty = 1
+					}
+					liveTotalCost := unitDec.Mul(decimal.NewFromInt(int64(qty)))
+					sellAmount := procOrder.LocalSellAmount.Decimal
+					if sellAmount.IsPositive() && liveTotalCost.LessThanOrEqual(sellAmount) {
+						logger.Infow("procurement_price_changed_auto_accept",
+							"procurement_order_id", procOrder.ID,
+							"old_price", upstreamPrice,
+							"live_price", livePrice,
+							"live_total_cost", liveTotalCost.StringFixed(2),
+							"local_sell_amount", sellAmount.StringFixed(2),
+						)
+						if req.ManualFormData == nil {
+							req.ManualFormData = make(map[string]interface{})
+						}
+						req.ManualFormData["expected_unit_price"] = strings.TrimSpace(livePrice)
+						if strings.TrimSpace(liveCurrency) != "" {
+							req.ManualFormData["currency"] = strings.TrimSpace(liveCurrency)
+						}
+						resp, err = connection.CreateOrder(ctx, req)
+						if err != nil {
+							return s.handleSubmitFailure(procOrder, connection, fmt.Sprintf("upstream request error after price refresh: %v", err), true)
+						}
+					} else if sellAmount.IsPositive() {
+						resp.ErrorMessage = fmt.Sprintf("上游供货价已涨至 %s（总成本 %s 高于售价 %s），为避免亏本已拦截", strings.TrimSpace(livePrice), liveTotalCost.StringFixed(2), sellAmount.StringFixed(2))
+					}
+				}
+			}
+		}
 	}
 
 	if !resp.OK {

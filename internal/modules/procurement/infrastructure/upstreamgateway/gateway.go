@@ -51,6 +51,29 @@ func (s *session) CallbackURL() string    { return s.connection.CallbackURL }
 func (s *session) RetryMax() int          { return s.connection.RetryMax }
 func (s *session) RetryIntervals() string { return s.connection.RetryIntervals }
 
+func (s *session) FetchLiveSKUPrice(ctx context.Context, upstreamSKUID uint) (string, string, error) {
+	for page := 1; page <= 5; page++ {
+		res, err := s.adapter.ListProducts(ctx, upstream.ListProductsOpts{Page: page, PageSize: 100})
+		if err != nil {
+			return "", "", err
+		}
+		if res == nil || len(res.Items) == 0 {
+			break
+		}
+		for _, p := range res.Items {
+			for _, sku := range p.SKUs {
+				if sku.ID == upstreamSKUID {
+					return sku.PriceAmount, p.Currency, nil
+				}
+			}
+		}
+		if !res.HasMore {
+			break
+		}
+	}
+	return "", "", fmt.Errorf("upstream sku %d not found in catalog", upstreamSKUID)
+}
+
 func (s *session) CreateOrder(ctx context.Context, request procurementcontract.CreateOrderRequest) (*procurementcontract.CreateOrderResult, error) {
 	result, err := s.adapter.CreateOrder(ctx, upstream.CreateUpstreamOrderReq{
 		SKUID: request.SKUID, Quantity: request.Quantity, ManualFormData: request.ManualFormData,

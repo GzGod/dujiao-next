@@ -90,6 +90,11 @@ type OrderNoCanceler interface {
 	CancelOrderByNo(ctx context.Context, orderID uint, orderNo, requestID string) error
 }
 
+// LivePriceFetcher fetches the latest live upstream unit price for a SKU when price_changed occurs.
+type LivePriceFetcher interface {
+	FetchLiveSKUPrice(ctx context.Context, upstreamSKUID uint) (price string, currency string, err error)
+}
+
 // RedemptionState separates customer redemption from financial settlement.
 type RedemptionPause struct {
 	Status         string `json:"status"`
