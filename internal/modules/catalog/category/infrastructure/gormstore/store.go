@@ -34,10 +34,18 @@ func (r *CategoryStore) List() ([]categorydomain.Category, error) {
 	return categories, nil
 }
 
-// ListActive 启用的分类列表
+// ListActive 启用的分类列表（自动隐藏名下无上架商品的空分类）
 func (r *CategoryStore) ListActive() ([]categorydomain.Category, error) {
 	var categories []categorydomain.Category
-	if err := r.db.Where("deleted_at IS NULL AND is_active = ?", true).Order("sort_order DESC, id ASC").Find(&categories).Error; err != nil {
+	const hasActiveProductsSQL = `deleted_at IS NULL AND is_active = ? AND (
+		EXISTS (SELECT 1 FROM products p WHERE p.category_id = categories.id AND p.is_active = ? AND p.deleted_at IS NULL)
+		OR EXISTS (
+			SELECT 1 FROM categories child
+			WHERE child.parent_id = categories.id AND child.deleted_at IS NULL AND child.is_active = ?
+			  AND EXISTS (SELECT 1 FROM products p WHERE p.category_id = child.id AND p.is_active = ? AND p.deleted_at IS NULL)
+		)
+	)`
+	if err := r.db.Where(hasActiveProductsSQL, true, true, true, true).Order("sort_order DESC, id ASC").Find(&categories).Error; err != nil {
 		return nil, err
 	}
 	return categories, nil
