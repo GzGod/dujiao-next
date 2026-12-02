@@ -2,6 +2,8 @@ package orderwiring
 
 import (
 	"github.com/dujiao-next/internal/app/container"
+	"github.com/dujiao-next/internal/logger"
+	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 	ordertransport "github.com/dujiao-next/internal/modules/order/transport/http"
 )
 
@@ -54,11 +56,52 @@ func New(c *container.Container) Handlers {
 // tests and command surfaces that do not need the complete order handler set.
 func NewAdminRefundHandler(c *container.Container) *ordertransport.AdminRefundHandler {
 	refunds := orderAdminRefundAdapter{refunds: c.OrderRefundService}
-	return ordertransport.NewAdminRefundHandler(
+	h := ordertransport.NewAdminRefundHandler(
 		refunds,
 		refunds,
 		orderAdminWalletRefundAdapter{refunds: c.OrderRefundService},
 		orderAdminOrderLookupAdapter{orders: c.OrderStore},
 		orderAdminStatusEmailAdapter{queue: c.QueueClient},
 	)
+	if c != nil && c.ProcurementService != nil {
+		procSvc := c.ProcurementService
+		h.OnOrderRefunded = func(order *orderdomain.Order) {
+			if order == nil {
+				return
+			}
+			orderNos := make([]string, 0, 1+len(order.Children))
+			if order.OrderNo != "" {
+				orderNos = append(orderNos, order.OrderNo)
+			}
+			for _, child := range order.Children {
+				if child.OrderNo != "" {
+					orderNos = append(orderNos, child.OrderNo)
+				}
+			}
+			for _, no := range orderNos {
+				proc, err := procSvc.GetByLocalOrderNo(no)
+				if err != nil || proc == nil {
+					continue
+				}
+				if proc.Status != "accepted" && proc.Status != "fulfilled" {
+					continue
+				}
+				if cancelErr := procSvc.CancelManual(proc.ID); cancelErr != nil {
+					logger.Warnw("order_refund_upstream_cancel_failed",
+						"order_no", no,
+						"procurement_order_id", proc.ID,
+						"upstream_order_no", proc.UpstreamOrderNo,
+						"error", cancelErr,
+					)
+				} else {
+					logger.Infow("order_refund_upstream_canceled",
+						"order_no", no,
+						"procurement_order_id", proc.ID,
+						"upstream_order_no", proc.UpstreamOrderNo,
+					)
+				}
+			}
+		}
+	}
+	return h
 }

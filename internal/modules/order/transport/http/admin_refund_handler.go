@@ -99,11 +99,12 @@ type OrderStatusEmailEnqueuer interface {
 
 // AdminRefundHandler 处理后台退款 HTTP（只读 + 写退款）。
 type AdminRefundHandler struct {
-	refunds AdminRefundReader
-	writes  AdminRefundWriter
-	wallet  AdminWalletRefunder
-	orders  OrderByIDLookup
-	emails  OrderStatusEmailEnqueuer
+	refunds         AdminRefundReader
+	writes          AdminRefundWriter
+	wallet          AdminWalletRefunder
+	orders          OrderByIDLookup
+	emails          OrderStatusEmailEnqueuer
+	OnOrderRefunded func(order *orderdomain.Order)
 }
 
 func NewAdminRefundHandler(
@@ -235,6 +236,9 @@ func (h *AdminRefundHandler) AdminRefundOrderToWallet(c *gin.Context) {
 		return
 	}
 	h.enqueueOrderRefundStatusEmail(order, refundRecord)
+	if h.OnOrderRefunded != nil && order != nil {
+		h.OnOrderRefunded(order)
+	}
 
 	response.Success(c, gin.H{
 		"order":       order,
