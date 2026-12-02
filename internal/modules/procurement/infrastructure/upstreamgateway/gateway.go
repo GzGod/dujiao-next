@@ -67,7 +67,7 @@ func (s *session) FetchLiveSKUPrice(ctx context.Context, upstreamSKUID uint) (st
 				}
 			}
 		}
-		if !res.HasMore {
+		if len(res.Items) < 100 {
 			break
 		}
 	}
