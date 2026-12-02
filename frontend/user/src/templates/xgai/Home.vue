@@ -222,19 +222,34 @@ usePageSeo({ title: () => t('xgai.seo.title'), description: () => t('xgai.seo.de
 // ---------- 商品 ----------
 const products = ref<any[]>([])
 const loading = ref(true)
-type Filter = 'all' | 'openai' | 'claude' | 'kyc' | 'ip'
+type Filter = 'all' | 'openai' | 'claude' | 'gemini' | 'kyc' | 'ip'
 const filter = ref<Filter>('all')
 const findByTitle = (pattern: RegExp) => products.value.filter(p => pattern.test(getLocalizedText(p.title))).sort((a,b) => Number(a.price_amount)-Number(b.price_amount))[0] || null
 const isKycProduct = isKycServiceProduct
-const filters = computed(() => [
-  { value: 'all' as Filter, label: t('xgai.products.allProducts') },
-  { value: 'openai' as Filter, label: 'ChatGPT' },
-  { value: 'claude' as Filter, label: 'Claude' },
-  { value: 'kyc' as Filter, label: 'KYC' },
-  { value: 'ip' as Filter, label: 'IP' },
-])
+const matchesFilter = (p: any, f: Filter) => {
+  switch (f) {
+    case 'all': return true
+    case 'openai': return detectAiBrand(p) === 'openai' && !isKycProduct(p)
+    case 'claude': return !isKycProduct(p) && /claude/i.test(getLocalizedText(p.title))
+    case 'gemini': return p.category?.slug === 'gemini'
+    case 'kyc': return isKycProduct(p)
+    case 'ip': return p.category?.slug === 'ip' || p.slug === 'us-residential-ip-monthly'
+  }
+}
+const filters = computed(() => {
+  const allTabs: { value: Filter; label: string }[] = [
+    { value: 'all', label: t('xgai.products.allProducts') },
+    { value: 'openai', label: 'ChatGPT' },
+    { value: 'claude', label: 'Claude' },
+    { value: 'gemini', label: 'Gemini' },
+    { value: 'kyc', label: 'KYC' },
+    { value: 'ip', label: 'IP' },
+  ]
+  if (loading.value) return allTabs
+  return allTabs.filter(tab => tab.value === 'all' || products.value.some(p => matchesFilter(p, tab.value)))
+})
 const visibleProducts = computed(() => {
-  const list = products.value.filter(p => filter.value === 'all' || (filter.value === 'ip' ? p.category?.slug === 'ip' || p.slug === 'us-residential-ip-monthly' : filter.value === 'kyc' ? isKycProduct(p) : filter.value === 'claude' ? !isKycProduct(p) && /claude/i.test(getLocalizedText(p.title)) : detectAiBrand(p) === 'openai' && !isKycProduct(p)))
+  const list = products.value.filter(p => matchesFilter(p, filter.value))
   return sortByBrandThenPrice(list)
 })
 const processSteps = computed(() => [
