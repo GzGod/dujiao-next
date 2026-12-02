@@ -7,6 +7,33 @@
       <div class="xshop-intro__links"><a :href="appStore.redemptionUrl()" class="x-btn x-btn--primary">{{ t('xgai.nav.redeem') }} <ArrowUpRight /></a><RouterLink :to="userAuthStore.isAuthenticated ? '/me/orders' : '/guest/orders'" class="x-btn">{{ t('xgai.shop.orders') }} <ArrowRight /></RouterLink></div>
     </section>
 
+    <!-- 首页 Banner（由后台 Banner 管理控制） -->
+    <section v-if="activeBanner" class="x-container xbanner">
+      <a
+        v-if="bannerHref(activeBanner)"
+        :href="bannerHref(activeBanner)"
+        :target="activeBanner.open_in_new_tab ? '_blank' : undefined"
+        :rel="activeBanner.open_in_new_tab ? 'noopener noreferrer' : undefined"
+        class="xbanner__link"
+        :aria-label="getLocalizedText(activeBanner.title) || activeBanner.name"
+      >
+        <img :src="getImageUrl(activeBanner.image)" :alt="getLocalizedText(activeBanner.title) || activeBanner.name" class="xbanner__img" />
+      </a>
+      <div v-else class="xbanner__link">
+        <img :src="getImageUrl(activeBanner.image)" :alt="getLocalizedText(activeBanner.title) || activeBanner.name" class="xbanner__img" />
+      </div>
+      <div v-if="homeBanners.length > 1" class="xbanner__dots">
+        <button
+          v-for="(b, idx) in homeBanners"
+          :key="b.id || idx"
+          type="button"
+          :class="{ 'is-active': idx === activeBannerIdx }"
+          :aria-label="`Banner ${idx + 1}`"
+          @click="activeBannerIdx = idx"
+        />
+      </div>
+    </section>
+
     <!-- 商品 -->
     <section id="products" class="x-container x-section xprod">
       <div class="xprod__head">
@@ -190,7 +217,8 @@ import {
   ArrowRight, ArrowUpRight, ClipboardList, CreditCard, ExternalLink, ListChecks, PackageCheck,
   ScanSearch, ShieldCheck, Wallet,
 } from 'lucide-vue-next'
-import { productAPI } from '../../api'
+import { bannerAPI, productAPI } from '../../api'
+import { getImageUrl } from '../../utils/image'
 import { useAppStore } from '../../stores/app'
 import { useUserAuthStore } from '../../stores/userAuth'
 import { useLocalized } from '../../composables/useProduct'
@@ -314,7 +342,22 @@ const scrollTo = (id: string) => {
   target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+// ---------- Banner ----------
+const homeBanners = ref<any[]>([])
+const activeBannerIdx = ref(0)
+const activeBanner = computed(() => homeBanners.value[activeBannerIdx.value] || null)
+const bannerHref = (b: any) => {
+  if (!b || b.link_type === 'none' || !b.link_value) return ''
+  return String(b.link_value)
+}
+
 onMounted(async () => {
+  bannerAPI.list({ position: 'home_hero', limit: 10 }).then((res) => {
+    const list = res.data?.data
+    if (Array.isArray(list) && list.length > 0) {
+      homeBanners.value = list
+    }
+  }).catch(() => {})
   try {
     const response = await productAPI.list({ page: 1, page_size: 50 })
     products.value = response.data.data || []
@@ -331,6 +374,13 @@ onMounted(async () => {
 .xshop-intro h1{font-size:28px;line-height:1.3;margin:8px 0;color:var(--x-ink);letter-spacing:-.025em}
 .xshop-intro p{margin:0;color:var(--x-ink-3);font-size:14px;line-height:1.6}
 .xshop-intro__links{display:flex;gap:12px;flex-shrink:0}.xshop-intro__links .x-btn{border:1px solid var(--x-line)}
+.xbanner{margin-top:20px;position:relative}
+.xbanner__link{display:block;border-radius:18px;overflow:hidden;border:1px solid var(--x-line);transition:border-color .25s,transform .25s}
+.xbanner__link:hover{border-color:var(--x-blue)}
+.xbanner__img{display:block;width:100%;height:auto;max-height:360px;object-fit:cover}
+.xbanner__dots{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.xbanner__dots button{width:8px;height:8px;border-radius:999px;border:0;padding:0;background:var(--x-line);cursor:pointer;transition:width .2s,background .2s}
+.xbanner__dots button.is-active{width:22px;background:var(--x-blue)}
 .xhome .xprod{padding-block:24px 32px}.xhome .xprod__head{margin-bottom:20px;display:flex;justify-content:flex-start}.xhome .xprod__grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .xhome :deep(.xpc){height:340px;min-height:340px;padding:20px;background:var(--x-surface);box-shadow:none;transition:border-color .3s,box-shadow .3s}.xhome :deep(.xpc:hover){transform:none;box-shadow:none;border-color:var(--x-blue)}
 .xhome :deep(.xpc--expanded){box-shadow:0 12px 32px rgba(0,70,150,.12);border-color:var(--x-blue)}.xhome :deep(.xpc__name b){font-size:16px;line-height:1.5;white-space:normal;overflow:visible;text-overflow:clip}.xhome :deep(.xpc__brand){align-items:flex-start;min-height:96px}.xhome :deep(.xpc__price strong){font-size:30px}
