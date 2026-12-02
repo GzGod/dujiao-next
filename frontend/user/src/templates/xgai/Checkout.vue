@@ -209,7 +209,7 @@
               :is-authenticated="userAuthStore.isAuthenticated"
               :alipay-channel-id="alipayChannelId"
               :currency="previewCurrency"
-              :chunk-limit="1000"
+              :chunk-limit="2000"
               @login="handleSplitRechargeLogin"
               @balance-updated="refreshWalletAfterSplitRecharge"
             />
