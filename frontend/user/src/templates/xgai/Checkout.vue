@@ -367,7 +367,7 @@ void formatChannelFixedFee
 
 <style scoped>
 .xck--embedded .x-container { width: 100%; max-width: none; padding-inline: 0; }
-.xck--embedded .xck__layout { padding-bottom: 76px !important; display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding-bottom: 0; }
+.xck--embedded .xck__layout { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding-bottom: 8px; }
 .xck--embedded .xck__main, .xck--embedded .xck__aside, .xck--embedded .xck__summary { display: contents; }
 .xck--embedded .xck__rows { order: 0; gap: 8px; }
 .xck--embedded :deep(.quick-buy-checkout__quantity) { order: 1; }
@@ -402,7 +402,7 @@ void formatChannelFixedFee
 .xck__payment-icon.is-alipay { color: #1677ff; }
 .xck__payment-icon.is-crypto { color: #26a17b; }
 .xck--embedded .xck__channel-name { font-size: 11px; line-height: 1.4; }
-.xck--embedded .xck__summary > button { position: absolute; left: 24px; right: 24px; width: calc(100% - 48px); bottom: 20px; z-index: 5; min-height: 42px; padding-block: 10px; box-shadow: 0 0 0 10px var(--x-bg); }
+.xck--embedded .xck__summary > button { position: static; width: 100%; margin-top: 4px; min-height: 44px; padding-block: 10px; }
 .xck__coin-pair { display: inline-flex; align-items: center; justify-content: center; gap: 12px; width: 100%; color: var(--x-ink-4); }
 .xck--embedded .xck__channels img { width: 26px; height: 26px; }
 .xck__agreement { display: flex; align-items: flex-start; gap: 8px; margin-block: 14px; font-size: 12px; line-height: 1.7; color: var(--x-ink-2); }
