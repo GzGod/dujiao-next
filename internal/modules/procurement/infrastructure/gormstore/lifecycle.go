@@ -113,6 +113,8 @@ func (l *Lifecycle) CreateUpstreamFulfillment(orderID uint, fulfillment *procure
 		}
 		locked := root
 		if rootID != orderID {
+			// A populated primary key would constrain the child query to the parent ID.
+			locked = lifecycleOrderRecord{}
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&locked, orderID).Error; err != nil {
 				return err
 			}
