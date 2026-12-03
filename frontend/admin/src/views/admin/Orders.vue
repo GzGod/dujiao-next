@@ -193,18 +193,20 @@ const fetchOrders = async (page = 1, options: ListFetchOptions = {}) => {
       created_to: toRFC3339(filters.createdTo),
       ...parseSortValue(normalizeFilterValue(filters.sortBy)),
     })
-    if (request !== ordersRequest) return
+    if (request !== ordersRequest) return false
     orders.value = response.data.data || []
     pagination.value = response.data.pagination || pagination.value
     orders.value.forEach((order) => {
       statusEdits[order.id] = order.status
     })
+    return true
   } catch (error) {
-    if (request !== ordersRequest) return
+    if (request !== ordersRequest) return false
     if (!options.preserveRows) {
       orders.value = []
       pagination.value = { page: 1, page_size: pagination.value.page_size, total: 0, total_page: 0 }
     }
+    return false
   } finally {
     if (request === ordersRequest) loading.value = false
   }

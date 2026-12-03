@@ -10,11 +10,11 @@ export const useListRefresh = () => {
   const refreshing = ref(false)
   const { t } = useI18n()
 
-  const refreshList = async (loader: () => Promise<void>) => {
+  const refreshList = async (loader: () => Promise<void | boolean>) => {
     if (refreshing.value) return
     refreshing.value = true
     try {
-      await loader()
+      if (await loader() === false) return
       notifySuccess(t('admin.common.refreshSuccess'))
     } finally {
       refreshing.value = false

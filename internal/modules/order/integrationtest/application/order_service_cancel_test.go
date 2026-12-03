@@ -10,6 +10,7 @@ import (
 	cardsecretdomain "github.com/dujiao-next/internal/modules/cardsecret/domain"
 	fulfillmentdomain "github.com/dujiao-next/internal/modules/fulfillment/domain"
 	. "github.com/dujiao-next/internal/modules/order/application"
+	ordercontract "github.com/dujiao-next/internal/modules/order/contract"
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 	ordergormstore "github.com/dujiao-next/internal/modules/order/infrastructure/gormstore"
 
@@ -120,6 +121,18 @@ func TestCancelExpiredOrderExpiresPendingPayments(t *testing.T) {
 	held := orderdomain.Order{OrderNo: "TEST-QR-CLOSE", Status: constants.OrderStatusPendingPayment, QRAlipaySaveCount: 3, ExpiresAt: &expiresAt}
 	if err := db.Create(&held).Error; err != nil {
 		t.Fatal(err)
+	}
+	svc.ConfirmQRExpiry = func(uint) (bool, error) {
+		t.Fatal("admin reads must not initiate gateway expiry checks")
+		return false, nil
+	}
+	rows, _, err := svc.ListOrdersForAdmin(ordercontract.ListFilter{OrderNo: held.OrderNo, Page: 1, PageSize: 20})
+	if err != nil || len(rows) != 1 || rows[0].Status != constants.OrderStatusPendingPayment {
+		t.Fatalf("admin list for held payment: rows=%d err=%v", len(rows), err)
+	}
+	detail, err := svc.GetOrderForAdmin(held.ID)
+	if err != nil || detail.Status != constants.OrderStatusPendingPayment {
+		t.Fatalf("admin detail for held payment: %v", err)
 	}
 	verified := false
 	svc.ConfirmQRExpiry = func(id uint) (bool, error) { return id == held.ID && verified, nil }

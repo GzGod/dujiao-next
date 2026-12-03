@@ -531,9 +531,7 @@ func (s *OrderService) ListOrdersForAdmin(filter ordercontract.ListFilter) ([]or
 	if err != nil {
 		return nil, 0, ErrOrderFetchFailed
 	}
-	if err := s.ensureOrdersCanceledIfExpired(orders); err != nil {
-		return nil, 0, ErrOrderUpdateFailed
-	}
+	// Expiry is reconciled by the timeout worker. Admin reads must not attempt gateway closure.
 	if err := s.ensureOrdersRefundStatusSynced(orders); err != nil {
 		return nil, 0, ErrOrderUpdateFailed
 	}
@@ -553,9 +551,7 @@ func (s *OrderService) GetOrderForAdmin(orderID uint) (*orderdomain.Order, error
 	if order == nil {
 		return nil, ErrOrderNotFound
 	}
-	if err := s.ensureOrderCanceledIfExpired(order); err != nil {
-		return nil, ErrOrderUpdateFailed
-	}
+	// Expiry is reconciled by the timeout worker. Admin reads must not attempt gateway closure.
 	if err := s.ensureOrderRefundStatusSynced(order); err != nil {
 		return nil, ErrOrderUpdateFailed
 	}
