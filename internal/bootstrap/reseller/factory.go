@@ -3,7 +3,6 @@ package resellerbootstrap
 import (
 	"context"
 	"github.com/dujiao-next/internal/app/container"
-	"github.com/dujiao-next/internal/models"
 	resellerapp "github.com/dujiao-next/internal/modules/reseller/application"
 	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
 	"github.com/dujiao-next/internal/modules/reseller/infrastructure/origin"
@@ -40,10 +39,9 @@ func New(c *container.Container) Handlers {
 	)
 	user.SetFrontendService(resellerapp.NewFrontendService(c.ResellerStore))
 	userOrder := userhttp.NewUserOrderHandler(c.ResellerOrderService)
-	if c.ProcurementOrderService != nil && c.SiteConnectionService != nil && models.DB != nil {
+	if c.ProcurementOrderService != nil && c.SiteConnectionService != nil {
 		procSvc := c.ProcurementOrderService
 		connSvc := c.SiteConnectionService
-		db := models.DB
 		userOrder.RefreshRedemption = func(ctx context.Context, detail *resellercontract.OrderDetail) {
 			if detail == nil || len(detail.Redemption) == 0 {
 				return
@@ -79,13 +77,8 @@ func New(c *container.Container) Handlers {
 				if liveStatus == "" || liveStatus == entry.Status {
 					continue
 				}
-				now := time.Now()
 				entry.Status = liveStatus
-				entry.RecordedAt = now
-				_ = db.Exec(
-					"UPDATE fulfillments SET redemption_progress = ?, updated_at = ? WHERE order_id = ?",
-					liveStatus, now, proc.LocalOrderID,
-				).Error
+				entry.RecordedAt = time.Now()
 			}
 		}
 	}
