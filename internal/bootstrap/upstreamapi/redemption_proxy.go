@@ -98,7 +98,7 @@ func TryHandleAliasRedemption(
 		}
 		handleAliasVerify(c, ctx, app, alias)
 	case "progress":
-		handleAliasProgress(c, ctx, alias)
+		handleAliasProgress(c, ctx, app, alias)
 	case "submit":
 		handleAliasSubmit(c, ctx, app, alias, payload, riskCheck)
 	}
@@ -136,6 +136,30 @@ func openPilotAdapter(app *container.Container, connectionID uint) (pilotRetryAd
 		return nil, fmt.Errorf("adapter does not support pilot operations")
 	}
 	return pa, nil
+}
+
+func tryInspectReleasedState(ctx context.Context, app *container.Container, alias *procurementdomain.RedemptionAlias) (pilotRetryAdapter, *procurementcontract.RedemptionState) {
+	if app == nil || alias == nil || alias.ConnectionID == 0 || strings.TrimSpace(alias.UpstreamOrderNo) == "" {
+		return nil, nil
+	}
+	adapter, err := openPilotAdapter(app, alias.ConnectionID)
+	if err != nil || adapter == nil {
+		return nil, nil
+	}
+	state, err := adapter.InspectRedemption(ctx, alias.UpstreamOrderNo)
+	if err != nil || state == nil {
+		return adapter, nil
+	}
+	return adapter, state
+}
+
+func isReleasedAndResubmittable(state *procurementcontract.RedemptionState) bool {
+	return state != nil &&
+		state.CodeValid &&
+		state.ReleaseStatus == "released" &&
+		state.ReleaseMode != "refund_only" &&
+		state.ReleaseGeneration >= 1 &&
+		state.RedemptionVersion >= 1
 }
 
 func handleAliasVerify(c *gin.Context, ctx context.Context, app *container.Container, alias *procurementdomain.RedemptionAlias) {
@@ -187,16 +211,95 @@ func handleAliasVerify(c *gin.Context, ctx context.Context, app *container.Conta
 		c.JSON(http.StatusBadGateway, gin.H{"status_code": 502, "msg": "核销网关暂不可用"})
 		return
 	}
+	// If codexgo says failed/cannot submit, check signed agent API to see if upstream already released the code for self-service retry.
+	var peek struct {
+		StatusCode *int                   `json:"status_code"`
+		Data       map[string]interface{} `json:"data"`
+	}
+	if respStatus == http.StatusOK && json.Unmarshal(data, &peek) == nil && peek.StatusCode != nil && *peek.StatusCode == 0 && peek.Data != nil {
+		canSubmit, _ := peek.Data["can_submit"].(bool)
+		if !canSubmit {
+			if _, state := tryInspectReleasedState(ctx, app, alias); state != nil {
+				if isReleasedAndResubmittable(state) {
+					productName, _ := peek.Data["product_name"].(string)
+					c.JSON(http.StatusOK, gin.H{
+						"status_code": 0,
+						"data": gin.H{
+							"can_submit":   true,
+							"status":       "needs_action",
+							"reason":       "needs_info",
+							"version":      state.RedemptionVersion,
+							"destroyed":    false,
+							"product_name": productName,
+							"public_note":  "上次办理未扣款失败，请重新获取并提交 Session（支持更换账号）",
+						},
+					})
+					return
+				}
+				if state.ReleaseStatus == "checking" || state.ReleaseStatus == "awaiting_original_stop" {
+					productName, _ := peek.Data["product_name"].(string)
+					c.JSON(http.StatusOK, gin.H{
+						"status_code": 0,
+						"data": gin.H{
+							"can_submit":   false,
+							"status":       "processing",
+							"version":      state.RedemptionVersion,
+							"destroyed":    false,
+							"product_name": productName,
+							"public_note":  "正在核实原交易状态，请稍后刷新进度",
+						},
+					})
+					return
+				}
+			}
+		}
+	}
 	relayCodexgoResponse(c, respStatus, data)
 }
 
-func handleAliasProgress(c *gin.Context, ctx context.Context, alias *procurementdomain.RedemptionAlias) {
+func handleAliasProgress(c *gin.Context, ctx context.Context, app *container.Container, alias *procurementdomain.RedemptionAlias) {
 	respStatus, data, err := postCodexgoJSON(ctx, "/progress", map[string]interface{}{
 		"code": alias.RawCode,
 	})
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"status_code": 502, "msg": "核销网关暂不可用"})
 		return
+	}
+	var peek struct {
+		StatusCode *int                   `json:"status_code"`
+		Data       map[string]interface{} `json:"data"`
+	}
+	if respStatus == http.StatusOK && json.Unmarshal(data, &peek) == nil && peek.StatusCode != nil && *peek.StatusCode == 0 && peek.Data != nil {
+		st, _ := peek.Data["status"].(string)
+		reason, _ := peek.Data["reason"].(string)
+		if st == "needs_action" && reason != "needs_info" {
+			if _, state := tryInspectReleasedState(ctx, app, alias); state != nil {
+				productName, _ := peek.Data["product_name"].(string)
+				if isReleasedAndResubmittable(state) {
+					c.JSON(http.StatusOK, gin.H{
+						"status_code": 0,
+						"data": gin.H{
+							"status":       "needs_action",
+							"reason":       "needs_info",
+							"can_submit":   true,
+							"version":      state.RedemptionVersion,
+							"product_name": productName,
+						},
+					})
+					return
+				}
+				if state.ReleaseStatus == "checking" || state.ReleaseStatus == "awaiting_original_stop" {
+					c.JSON(http.StatusOK, gin.H{
+						"status_code": 0,
+						"data": gin.H{
+							"status":       "processing",
+							"product_name": productName,
+						},
+					})
+					return
+				}
+			}
+		}
 	}
 	relayCodexgoResponse(c, respStatus, data)
 }
@@ -245,7 +348,7 @@ func handleAliasSubmit(
 		}
 	}
 
-	// Secondary sale (A2, release_generation >= 1): re-verify released + call POST /orders/:order_no/retry
+	// Secondary sale (A2, release_generation >= 1) OR A1 that was released for self-service retry
 	if alias.ReleaseGeneration >= 1 {
 		adapter, err := openPilotAdapter(app, alias.ConnectionID)
 		if err != nil {
@@ -281,6 +384,33 @@ func handleAliasSubmit(
 				return
 			}
 			c.JSON(http.StatusBadGateway, gin.H{"status_code": 502, "msg": "结果无法确认，请查询进度，不要重复提交。"})
+			return
+		}
+		if retryResp.RedemptionReceipt != "" {
+			setReceiptCookie(c, alias.AliasCode, retryResp.RedemptionReceipt, retryResp.ReceiptMaxAge)
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"status_code": 0,
+			"data": gin.H{
+				"submitted": retryResp.RetrySubmitted,
+			},
+		})
+		return
+	}
+
+	// If A1 was already released by upstream (failed_unpaid / needs_info / account_risk_restricted / agent_paused),
+	// submit directly via signed POST /orders/:order_no/retry so the user can self-service resubmit without contacting support.
+	if adapter, state := tryInspectReleasedState(ctx, app, alias); adapter != nil && isReleasedAndResubmittable(state) {
+		retryResp, retryErr := adapter.RetryRedemption(ctx, alias.UpstreamOrderNo, procurementcontract.RedemptionRetryRequest{
+			RequestID:         fmt.Sprintf("a1-retry-%d-%d-%d", alias.ID, state.ReleaseGeneration, state.RedemptionVersion),
+			ReleaseGeneration: state.ReleaseGeneration,
+			RedemptionVersion: state.RedemptionVersion,
+			Session:           session,
+			Email:             email,
+			Consent:           true,
+		})
+		if retryErr != nil {
+			c.JSON(http.StatusConflict, gin.H{"status_code": 409, "msg": "重新提交失败，请刷新进度后重试或联系客服。"})
 			return
 		}
 		if retryResp.RedemptionReceipt != "" {
