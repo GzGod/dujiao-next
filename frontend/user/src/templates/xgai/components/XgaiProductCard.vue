@@ -24,6 +24,14 @@
       </span>
     </div>
 
+    <div v-if="cardTags.length" class="xpc__tags">
+      <span
+        v-for="(tag, idx) in cardTags"
+        :key="idx"
+        class="xpc__tag"
+        :class="{ 'xpc__tag--accent': tag.accent }"
+      >{{ tag.text }}</span>
+    </div>
 
     <div class="xpc__mid">
       <div class="xpc__mid-left">
@@ -35,14 +43,14 @@
         <p v-else class="xpc__save xpc__save--muted">{{ stockText }}</p>
       </div>
       <div class="xpc__pass" :class="`xpc__pass--${passCard.theme}`" aria-hidden="true">
-        <span class="xpc__pass-wm">{{ passCard.watermark }}</span>
-        <div class="xpc__pass-text">
-          <small>{{ passCard.eyebrow }}</small>
-          <b>{{ passCard.label }}</b>
+        <span class="xpc__pass-glow" />
+        <div class="xpc__pass-info">
+          <span class="xpc__pass-brand"><i class="xpc__pass-dot" />{{ passCard.eyebrow }}</span>
+          <b class="xpc__pass-label">{{ passCard.label }}</b>
         </div>
-        <span class="xpc__pass-orb">
-          <img v-if="logo" :src="logo" alt="" />
-          <span v-else>{{ passCard.watermark.slice(0, 1) }}</span>
+        <span class="xpc__pass-emblem">
+          <img v-if="passLogo" :src="passLogo" alt="" />
+          <span v-else>{{ passCard.label.slice(0, 1) }}</span>
         </span>
       </div>
     </div>
@@ -102,25 +110,53 @@ const passCard = computed(() => {
   const s = title.value
   switch (gptTier.value) {
     case 'go':
-      return { theme: 'go', eyebrow: 'ChatGPT', label: 'Go 月卡', watermark: 'Go' }
+      return { theme: 'go', eyebrow: 'OPENAI', label: 'Go 月卡' }
     case 'plus':
-      return { theme: 'plus', eyebrow: 'ChatGPT', label: 'Plus 月卡', watermark: 'Plus' }
+      return { theme: 'plus', eyebrow: 'OPENAI', label: 'Plus 月卡' }
     case 'pro100':
-      return { theme: 'pro100', eyebrow: 'ChatGPT', label: 'Pro 100', watermark: 'Pro' }
+      return { theme: 'pro100', eyebrow: 'OPENAI', label: 'Pro 100' }
     case 'pro200':
-      return { theme: 'pro200', eyebrow: 'ChatGPT', label: 'Pro 200', watermark: 'Pro' }
+      return { theme: 'pro200', eyebrow: 'OPENAI', label: 'Pro 200' }
     case 'pro500':
-      return { theme: 'pro500', eyebrow: 'ChatGPT', label: 'Pro 500', watermark: '500' }
+      return { theme: 'pro500', eyebrow: 'OPENAI', label: 'Pro 500' }
   }
-  if (/升级|upgrade/i.test(s)) return { theme: 'plus', eyebrow: 'ChatGPT', label: '套餐升级', watermark: 'UP' }
-  if (/短信|接码|sms/i.test(s)) return { theme: 'teal', eyebrow: 'OpenAI', label: '实体接码', watermark: 'SMS' }
+  if (/升级|upgrade/i.test(s)) return { theme: 'plus', eyebrow: 'OPENAI', label: '套餐升级' }
+  if (/短信|接码|sms/i.test(s)) return { theme: 'go', eyebrow: 'OPENAI', label: '实体接码' }
   if (/claude/i.test(s)) {
     const label = /ultra/i.test(s) ? 'Ultra' : /max/i.test(s) ? 'Max 号' : /pro/i.test(s) ? 'Pro 号' : 'Claude'
-    return { theme: 'claude', eyebrow: 'Claude', label, watermark: 'AI' }
+    return { theme: 'claude', eyebrow: 'CLAUDE', label }
   }
-  if (/gemini/i.test(s)) return { theme: 'gemini', eyebrow: 'Google', label: 'Gemini', watermark: 'Pro' }
-  if (/ip|住宅/i.test(s)) return { theme: 'teal', eyebrow: 'Proxy', label: '住宅 IP', watermark: 'IP' }
-  return { theme: 'slate', eyebrow: brandLabel.value || 'AI', label: '会员卡', watermark: 'AI' }
+  if (/gemini/i.test(s)) return { theme: 'gemini', eyebrow: 'GOOGLE', label: 'Gemini' }
+  if (/ip|住宅/i.test(s)) return { theme: 'go', eyebrow: 'PROXY', label: '住宅 IP' }
+  return { theme: 'slate', eyebrow: (brandLabel.value || 'AI').toUpperCase(), label: '会员卡' }
+})
+
+const passLogo = computed(() => {
+  if (passCard.value.theme === 'claude') return '/images/brands/claude.svg'
+  if (gptTier.value || passCard.value.eyebrow === 'OPENAI') return '/images/brands/openai.svg'
+  return logo.value
+})
+
+const cardTags = computed<Array<{ text: string; accent?: boolean }>>(() => {
+  const s = title.value
+  switch (gptTier.value) {
+    case 'go':
+      return [{ text: '官方 $8/月' }, { text: '自动秒充', accent: true }, { text: '质保1个月' }]
+    case 'plus':
+      return [{ text: '官方 $20/月' }, { text: '自动秒充', accent: true }, { text: '独享直充' }]
+    case 'pro100':
+      return [{ text: '官方 $100/月' }, { text: '自动秒充', accent: true }, { text: '5倍额度' }]
+    case 'pro200':
+      return [{ text: '官方 $200/月' }, { text: '自动秒充', accent: true }, { text: '20倍额度' }]
+    case 'pro500':
+      return [{ text: '官方 $500/月' }, { text: '自动秒充', accent: true }, { text: '顶配算力' }]
+  }
+  if (/升级|upgrade/i.test(s)) return [{ text: '实时差价' }, { text: '自动办理', accent: true }, { text: '原号无损' }]
+  if (/短信|接码|sms/i.test(s)) return [{ text: '美国实体卡' }, { text: '无效退款', accent: true }, { text: '实时收码' }]
+  if (/claude/i.test(s)) return [{ text: '独享成品号' }, { text: '人工交付', accent: true }, { text: '质保首登' }]
+  if (/gemini/i.test(s)) return [{ text: '官方会员' }, { text: '稳定独享', accent: true }, { text: '售后保障' }]
+  if (/ip|住宅/i.test(s)) return [{ text: '美区住宅IP' }, { text: '独享纯净', accent: true }, { text: '按月续费' }]
+  return []
 })
 
 const startBtnPixels = () => {
@@ -519,6 +555,31 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
 .xpc:focus-visible { border-color: var(--x-blue); outline: none; }
 @media (prefers-reduced-motion: reduce) { .xpc, .xpc-preview::backdrop, .xpc-preview__description, .xpc-paper__close { animation: none; transition: none; } }
 
+.xpc__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.xpc__tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--x-ink-2);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--x-line);
+  white-space: nowrap;
+}
+.xpc__tag--accent {
+  color: #60a5fa;
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(96, 165, 250, 0.3);
+}
 .xpc__mid {
   margin-top: auto;
   display: flex;
@@ -543,86 +604,99 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
   border-top: none;
 }
 .xpc__pass {
+  --pass-accent: #3b82f6;
+  --pass-glow: rgba(59, 130, 246, 0.24);
+  --pass-border: rgba(96, 165, 250, 0.35);
   position: relative;
-  flex: 0 0 112px;
+  flex: 0 0 116px;
   height: 60px;
-  border-radius: 12px;
-  padding: 7px 8px;
+  border-radius: 13px;
+  padding: 8px 9px;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
+  gap: 6px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.015) 100%);
+  border: 1px solid var(--x-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.22);
+  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
 }
 .xpc:hover .xpc__pass {
-  transform: translateY(-2px) scale(1.03);
+  border-color: var(--pass-border);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 18px var(--pass-glow);
 }
-.xpc__pass--go { background: linear-gradient(135deg, #5eead4 0%, #14b8a6 55%, #0f766e 100%); }
-.xpc__pass--plus { background: linear-gradient(135deg, #38bdf8 0%, #2563eb 60%, #1e3a8a 100%); }
-.xpc__pass--pro100 { background: linear-gradient(135deg, #a78bfa 0%, #6366f1 55%, #3730a3 100%); }
-.xpc__pass--pro200 { background: linear-gradient(135deg, #c084fc 0%, #7c3aed 55%, #3b0764 100%); }
-.xpc__pass--pro500 { background: linear-gradient(135deg, #67e8f9 0%, #0284c7 52%, #1e3a8a 100%); }
-.xpc__pass--claude { background: linear-gradient(135deg, #fbbf24 0%, #ea580c 60%, #7c2d12 100%); }
-.xpc__pass--gemini { background: linear-gradient(135deg, #93c5fd 0%, #6366f1 58%, #312e81 100%); }
-.xpc__pass--teal { background: linear-gradient(135deg, #34d399 0%, #0d9488 60%, #115e59 100%); }
-.xpc__pass--slate { background: linear-gradient(135deg, #64748b 0%, #334155 60%, #0f172a 100%); }
-.xpc__pass-wm {
+.xpc__pass--go { --pass-accent: #34d399; --pass-glow: rgba(16, 185, 129, 0.22); --pass-border: rgba(52, 211, 153, 0.4); }
+.xpc__pass--plus { --pass-accent: #60a5fa; --pass-glow: rgba(59, 130, 246, 0.26); --pass-border: rgba(96, 165, 250, 0.42); }
+.xpc__pass--pro100 { --pass-accent: #818cf8; --pass-glow: rgba(99, 102, 241, 0.26); --pass-border: rgba(129, 140, 248, 0.45); }
+.xpc__pass--pro200 { --pass-accent: #c084fc; --pass-glow: rgba(168, 85, 247, 0.28); --pass-border: rgba(192, 132, 252, 0.45); }
+.xpc__pass--pro500 { --pass-accent: #38bdf8; --pass-glow: rgba(14, 165, 233, 0.30); --pass-border: rgba(56, 189, 248, 0.5); }
+.xpc__pass--claude { --pass-accent: #fb923c; --pass-glow: rgba(249, 115, 22, 0.24); --pass-border: rgba(251, 146, 60, 0.42); }
+.xpc__pass--gemini { --pass-accent: #60a5fa; --pass-glow: rgba(99, 102, 241, 0.24); --pass-border: rgba(129, 140, 248, 0.42); }
+.xpc__pass--slate { --pass-accent: #94a3b8; --pass-glow: rgba(148, 163, 184, 0.18); --pass-border: rgba(148, 163, 184, 0.35); }
+.xpc__pass-glow {
   position: absolute;
-  right: 4px;
-  bottom: -6px;
-  font-size: 26px;
-  font-weight: 800;
-  font-style: italic;
-  color: rgba(255, 255, 255, 0.14);
-  line-height: 1;
+  inset: 0;
+  background: radial-gradient(circle at 88% 85%, var(--pass-glow) 0%, transparent 72%);
   pointer-events: none;
-  user-select: none;
 }
-.xpc__pass-text {
+.xpc__pass-info {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  gap: 3px;
+  min-width: 0;
 }
-.xpc__pass-text small {
-  font-size: 9px;
-  font-weight: 500;
-  opacity: 0.9;
+.xpc__pass-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--x-ink-3);
+  line-height: 1;
 }
-.xpc__pass-text b {
-  font-size: 12px;
-  font-weight: 800;
+.xpc__pass-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--pass-accent);
+  box-shadow: 0 0 6px var(--pass-accent);
+  flex-shrink: 0;
+}
+.xpc__pass-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--x-ink);
   letter-spacing: -0.02em;
+  line-height: 1.2;
   white-space: nowrap;
 }
-.xpc__pass-orb {
+.xpc__pass-emblem {
   position: relative;
   z-index: 1;
   width: 28px;
   height: 28px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  backdrop-filter: blur(4px);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
-.xpc__pass-orb img {
-  width: 17px;
-  height: 17px;
+.xpc__pass-emblem img {
+  width: 16px;
+  height: 16px;
   object-fit: contain;
-  filter: brightness(0) invert(1);
+  opacity: 0.92;
 }
-.xpc__pass-orb span {
+.xpc__pass-emblem span {
   font-size: 11px;
   font-weight: 700;
-  color: #fff;
+  color: var(--pass-accent);
 }
 .xpc__price strong {
   color: var(--x-blue);

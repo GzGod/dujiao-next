@@ -52,22 +52,22 @@ export default defineConfig(({ mode }) => ({
     // 允许通过分销商子域名(*.dujiao-next.test)访问 dev server，否则 Vite 5.4+ 会拦截非 localhost 的 Host
     allowedHosts: ['.dujiao.test'],
     proxy: {
-      // changeOrigin 必须为 false：保留原始子域名 Host，后端才能据此解析分销商租户
+      // changeOrigin 必须为 false：保留原始子域名 Host，后端才能据此解析分销商租户（指定远程 VITE_DEV_PROXY_TARGET 时自动开启 changeOrigin）
       '/api/': {
-        target: 'http://localhost:8080',
-        changeOrigin: false,
+        target: process.env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080',
+        changeOrigin: Boolean(process.env.VITE_DEV_PROXY_TARGET),
       },
       '/uploads': {
-        target: 'http://localhost:8080',
-        changeOrigin: false,
+        target: process.env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080',
+        changeOrigin: Boolean(process.env.VITE_DEV_PROXY_TARGET),
       },
       '/sitemap.xml': {
-        target: 'http://localhost:8080',
-        changeOrigin: false,
+        target: process.env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080',
+        changeOrigin: Boolean(process.env.VITE_DEV_PROXY_TARGET),
       },
       '/robots.txt': {
-        target: 'http://localhost:8080',
-        changeOrigin: false,
+        target: process.env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080',
+        changeOrigin: Boolean(process.env.VITE_DEV_PROXY_TARGET),
       },
     }
   },
