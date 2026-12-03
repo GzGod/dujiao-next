@@ -4,10 +4,12 @@ import (
 	"context"
 	"github.com/dujiao-next/internal/app/container"
 	resellerapp "github.com/dujiao-next/internal/modules/reseller/application"
+	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
 	"github.com/dujiao-next/internal/modules/reseller/infrastructure/origin"
 	railwayapi "github.com/dujiao-next/internal/modules/reseller/infrastructure/railwayapi"
 	adminhttp "github.com/dujiao-next/internal/modules/reseller/transport/http/admin"
 	userhttp "github.com/dujiao-next/internal/modules/reseller/transport/http/user"
+	"github.com/dujiao-next/internal/upstream"
 	"net/netip"
 	"os"
 	"strconv"
@@ -36,6 +38,56 @@ func New(c *container.Container) Handlers {
 		c.UploadService,
 	)
 	user.SetFrontendService(resellerapp.NewFrontendService(c.ResellerStore))
+	userOrder := userhttp.NewUserOrderHandler(c.ResellerOrderService)
+	if c.ProcurementOrderService != nil && c.SiteConnectionService != nil && c.DB != nil {
+		procSvc := c.ProcurementOrderService
+		connSvc := c.SiteConnectionService
+		db := c.DB
+		userOrder.RefreshRedemption = func(ctx context.Context, detail *resellercontract.OrderDetail) {
+			if detail == nil || len(detail.Redemption) == 0 {
+				return
+			}
+			for i := range detail.Redemption {
+				entry := &detail.Redemption[i]
+				if entry.Status == "completed" || entry.Status == "destroyed" {
+					continue
+				}
+				proc, err := procSvc.GetByLocalOrderNo(entry.OrderNo)
+				if err != nil || proc == nil || strings.TrimSpace(proc.UpstreamOrderNo) == "" {
+					continue
+				}
+				conn, err := connSvc.GetByID(proc.ConnectionID)
+				if err != nil || conn == nil {
+					continue
+				}
+				adapter, err := connSvc.GetAdapter(conn)
+				if err != nil || adapter == nil {
+					continue
+				}
+				gptAdapter, ok := adapter.(*upstream.GptgetAdapter)
+				if !ok {
+					continue
+				}
+				subCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
+				state, err := gptAdapter.InspectRedemption(subCtx, proc.UpstreamOrderNo)
+				cancel()
+				if err != nil || state == nil {
+					continue
+				}
+				liveStatus := strings.TrimSpace(state.Progress)
+				if liveStatus == "" || liveStatus == entry.Status {
+					continue
+				}
+				now := time.Now()
+				entry.Status = liveStatus
+				entry.RecordedAt = now
+				_ = db.Exec(
+					"UPDATE fulfillments SET redemption_progress = ?, updated_at = ? WHERE order_id = ?",
+					liveStatus, now, proc.LocalOrderID,
+				).Error
+			}
+		}
+	}
 	return Handlers{
 		User:               user,
 		UserProductSetting: userhttp.NewUserProductSettingHandler(c.ResellerProductSettingService),
@@ -43,7 +95,7 @@ func New(c *container.Container) Handlers {
 			c.ResellerAccountingQuery,
 			c.ResellerAccountingWithdraw,
 		),
-		UserOrder: userhttp.NewUserOrderHandler(c.ResellerOrderService),
+		UserOrder: userOrder,
 		AdminManagement: adminhttp.NewAdminManagementHandler(
 			c.ResellerManagementService, c.ResellerStore, c.AuthzAuditService,
 		),

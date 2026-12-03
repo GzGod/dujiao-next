@@ -1,6 +1,7 @@
 package userhttp
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -21,7 +22,8 @@ type UserOrderService interface {
 
 // UserOrderHandler 处理用户中心分销销售订单只读请求。
 type UserOrderHandler struct {
-	orders UserOrderService
+	orders            UserOrderService
+	RefreshRedemption func(ctx context.Context, detail *resellermodule.OrderDetail)
 }
 
 func NewUserOrderHandler(orders UserOrderService) *UserOrderHandler {
@@ -66,6 +68,9 @@ func (h *UserOrderHandler) GetOrderDetail(c *gin.Context) {
 	if err != nil {
 		respondUserOrderError(c, err, "error.order_fetch_failed")
 		return
+	}
+	if h.RefreshRedemption != nil && detail != nil {
+		h.RefreshRedemption(c.Request.Context(), detail)
 	}
 	response.Success(c, dto.NewResellerOrderDetailResp(detail))
 }

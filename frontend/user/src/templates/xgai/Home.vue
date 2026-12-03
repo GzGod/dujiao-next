@@ -7,8 +7,8 @@
       <div class="xshop-intro__links"><a :href="appStore.redemptionUrl()" class="x-btn x-btn--primary">{{ t('xgai.nav.redeem') }} <ArrowUpRight /></a><RouterLink :to="userAuthStore.isAuthenticated ? '/me/orders' : '/guest/orders'" class="x-btn">{{ t('xgai.shop.orders') }} <ArrowRight /></RouterLink></div>
     </section>
 
-    <!-- 首页 Banner（由后台 Banner 管理控制） -->
-    <section v-if="activeBanner" class="x-container xbanner">
+    <!-- 首页 Banner（仅主站展示，由后台 Banner 管理控制） -->
+    <section v-if="!appStore.isResellerTenant && activeBanner" class="x-container xbanner">
       <a
         v-if="bannerHref(activeBanner)"
         :href="bannerHref(activeBanner)"
