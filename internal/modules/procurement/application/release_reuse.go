@@ -36,7 +36,7 @@ func (s *Service) tryReuseReleasedBatch(
 	upstreamSKUID uint,
 ) (bool, error) {
 	aliasStore, ok := s.procRepo.(redemptionAliasStore)
-	if !ok {
+	if !ok || s.orderLifecycle == nil {
 		return false, nil
 	}
 	pilotConn, ok := connection.(redemptionPilotConnection)
@@ -95,17 +95,6 @@ func (s *Service) tryReuseReleasedBatch(
 			Payload:     alias.AliasCode,
 			DeliveredAt: &now,
 		}
-		if s.orderLifecycle != nil {
-			if err := s.createUpstreamFulfillment(procOrder.LocalOrderID, fulfillment, now); err != nil {
-				logger.Warnw("procurement_reuse_fulfillment_failed",
-					"procurement_order_id", procOrder.ID,
-					"alias_code", alias.AliasCode,
-					"error", err,
-				)
-				return false, err
-			}
-		}
-
 		updates := map[string]interface{}{
 			"upstream_order_no": batch.UpstreamOrderNo,
 			"upstream_amount":   "0",
@@ -115,27 +104,16 @@ func (s *Service) tryReuseReleasedBatch(
 			"retry_count":       0,
 			"updated_at":        now,
 		}
-		fulfilled, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusFulfilled, updates)
+		fulfilled, parentStatus, err := s.orderLifecycle.CompleteDelivery(procOrder, fulfillment, updates, now)
 		if err != nil {
 			return false, err
 		}
 		if !fulfilled {
 			return true, nil
 		}
-
-		_ = s.orderRepo.UpdateStatus(procOrder.LocalOrderID, constants.OrderStatusDelivered, map[string]interface{}{
-			"updated_at": now,
-		})
-		if localOrder.ParentID != nil && s.orderLifecycle != nil {
-			if status, syncErr := s.orderLifecycle.SyncParentStatus(*localOrder.ParentID, now); syncErr == nil {
-				if status == "" {
-					status = constants.OrderStatusDelivered
-				}
-				if status != constants.OrderStatusCanceled {
-					_, _ = s.orderLifecycle.EnqueueStatusEmail(*localOrder.ParentID, status)
-				}
-			}
-		} else if s.orderLifecycle != nil {
+		if localOrder.ParentID != nil {
+			_, _ = s.orderLifecycle.EnqueueStatusEmail(*localOrder.ParentID, parentStatus)
+		} else {
 			_, _ = s.orderLifecycle.EnqueueStatusEmail(localOrder.ID, constants.OrderStatusDelivered)
 		}
 

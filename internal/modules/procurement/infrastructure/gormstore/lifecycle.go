@@ -10,6 +10,7 @@ import (
 	"github.com/dujiao-next/internal/config"
 	"github.com/dujiao-next/internal/constants"
 	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
+	procurementdomain "github.com/dujiao-next/internal/modules/procurement/domain"
 	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 	"github.com/dujiao-next/internal/queue"
 	"github.com/dujiao-next/internal/shared/jsonmap"
@@ -128,6 +129,10 @@ func (l *Lifecycle) CreateUpstreamFulfillment(orderID uint, fulfillment *procure
 			Where("order_id = ?", orderID).
 			First(&existing).Error
 		if err == nil {
+			receipt := procurementcontract.Fulfillment{Type: existing.Type, Payload: existing.Payload, DeliveryData: existing.LogisticsJSON}
+			if existing.Status != constants.FulfillmentStatusDelivered || !receipt.HasContent() {
+				return errors.New("existing fulfillment is incomplete")
+			}
 			return nil
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -145,6 +150,51 @@ func (l *Lifecycle) CreateUpstreamFulfillment(orderID uint, fulfillment *procure
 			CreatedAt: now, UpdatedAt: now,
 		}).Error
 	})
+}
+
+// CompleteDelivery commits the receipt, local delivery and parent rollup together with
+// the procurement transition. On any error the original procurement remains retryable.
+func (l *Lifecycle) CompleteDelivery(order *procurementdomain.Order, f *procurementcontract.Fulfillment, updates map[string]interface{}, now time.Time) (bool, string, error) {
+	if !f.HasContent() {
+		return false, "", errors.New("upstream delivery content missing")
+	}
+	var applied bool
+	var parentStatus string
+	err := l.db.Transaction(func(tx *gorm.DB) error {
+		var err error
+		applied, err = New(tx).UpdateStatus(order.ID, order.Status, constants.ProcurementStatusFulfilled, updates)
+		if err != nil || !applied {
+			return err
+		}
+		scoped := *l
+		scoped.db = tx
+		if err := scoped.CreateUpstreamFulfillment(order.LocalOrderID, f, now); err != nil {
+			return err
+		}
+		var local lifecycleOrderRecord
+		if err := tx.First(&local, order.LocalOrderID).Error; err != nil {
+			return err
+		}
+		allowed := []string{constants.OrderStatusPaid, constants.OrderStatusFulfilling}
+		if local.ParentID != nil {
+			var parent lifecycleOrderRecord
+			if err := tx.Where("status IN ?", append(allowed, constants.OrderStatusPartiallyDelivered)).First(&parent, *local.ParentID).Error; err != nil {
+				return err
+			}
+		}
+		change := tx.Model(&local).Where("status IN ?", allowed).Updates(map[string]interface{}{"status": constants.OrderStatusDelivered, "updated_at": now})
+		if change.Error != nil {
+			return change.Error
+		}
+		if change.RowsAffected != 1 {
+			return errors.New("local order is no longer awaiting delivery")
+		}
+		if local.ParentID != nil {
+			parentStatus, err = scoped.SyncParentStatus(*local.ParentID, now)
+		}
+		return err
+	})
+	return applied && err == nil, parentStatus, err
 }
 
 func (l *Lifecycle) SyncParentStatus(parentID uint, now time.Time) (string, error) {

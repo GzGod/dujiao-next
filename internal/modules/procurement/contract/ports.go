@@ -45,7 +45,7 @@ type Enqueuer interface {
 }
 
 type OrderLifecycle interface {
-	CreateUpstreamFulfillment(orderID uint, fulfillment *Fulfillment, now time.Time) error
+	CompleteDelivery(order *procurementdomain.Order, fulfillment *Fulfillment, updates map[string]interface{}, now time.Time) (applied bool, parentStatus string, err error)
 	SyncParentStatus(parentID uint, now time.Time) (string, error)
 	EnqueueStatusEmail(orderID uint, status string) (skipped bool, err error)
 }

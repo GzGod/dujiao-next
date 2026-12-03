@@ -63,59 +63,27 @@ func (s *Service) HandleUpstreamCallback(procurementOrderID uint, upstreamStatus
 				return nil
 			}
 		}
-		// 先创建交付记录（幂等），再推进采购单状态；写入失败时采购单保持非终态以便上游重试
-		if fulfillment != nil && s.orderLifecycle != nil {
-			customerFulfillment := s.wrapInitialAliasFulfillment(procOrder, local, fulfillment)
-			if err := s.createUpstreamFulfillment(procOrder.LocalOrderID, customerFulfillment, now); err != nil {
-				logger.Warnw("procurement_create_fulfillment_failed",
-					"procurement_order_id", procOrder.ID,
-					"local_order_id", procOrder.LocalOrderID,
-					"error", err,
-				)
-				return err
-			}
+		if !fulfillment.HasContent() {
+			return fmt.Errorf("procurement %d: upstream delivery content missing", procOrder.ID)
 		}
-
-		// 更新采购单状态
-		updates := map[string]interface{}{
-			"updated_at": now,
+		if s.orderLifecycle == nil {
+			return fmt.Errorf("procurement %d: order lifecycle unavailable", procOrder.ID)
 		}
-		if fulfillment != nil {
-			updates["upstream_payload"] = fulfillment.Payload
-		}
-		fulfilled, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusFulfilled, updates)
+		customerFulfillment := s.wrapInitialAliasFulfillment(procOrder, local, fulfillment)
+		applied, parentStatus, err := s.orderLifecycle.CompleteDelivery(procOrder, customerFulfillment, map[string]interface{}{
+			"updated_at": now, "upstream_payload": fulfillment.Payload,
+		}, now)
 		if err != nil {
-			return fmt.Errorf("update procurement status: %w", err)
+			return fmt.Errorf("complete procurement %d delivery: %w", procOrder.ID, err)
 		}
-		if !fulfilled {
-			// 回调与轮询/巡检并发：已由另一路径完成交付，避免重复通知
+		if !applied {
 			return nil
 		}
-
-		// 更新本地订单状态
-		_ = s.orderRepo.UpdateStatus(procOrder.LocalOrderID, constants.OrderStatusDelivered, map[string]interface{}{
-			"updated_at": now,
-		})
-
-		// 如果有父订单，同步父订单状态
-		localOrder, _ := s.orderRepo.GetByID(procOrder.LocalOrderID)
-		if localOrder != nil && localOrder.ParentID != nil && s.orderLifecycle != nil {
-			if status, syncErr := s.orderLifecycle.SyncParentStatus(*localOrder.ParentID, now); syncErr != nil {
-				logger.Warnw("procurement_sync_parent_status_failed",
-					"procurement_order_id", procOrder.ID,
-					"parent_order_id", *localOrder.ParentID,
-					"error", syncErr,
-				)
-			} else {
-				if status == "" {
-					status = constants.OrderStatusDelivered
-				}
-				if status != constants.OrderStatusCanceled {
-					_, _ = s.orderLifecycle.EnqueueStatusEmail(*localOrder.ParentID, status)
-				}
-			}
-		} else if localOrder != nil && s.orderLifecycle != nil {
-			_, _ = s.orderLifecycle.EnqueueStatusEmail(localOrder.ID, constants.OrderStatusDelivered)
+		localOrder := local
+		if local.ParentID != nil {
+			_, _ = s.orderLifecycle.EnqueueStatusEmail(*local.ParentID, parentStatus)
+		} else {
+			_, _ = s.orderLifecycle.EnqueueStatusEmail(local.ID, constants.OrderStatusDelivered)
 		}
 
 		// 触发下游回调（多级连跳：本站作为中间节点，通知下游交付完成）
@@ -192,10 +160,6 @@ func (s *Service) HandleUpstreamCallback(procurementOrderID uint, upstreamStatus
 }
 
 // createUpstreamFulfillment 在本地订单上创建上游交付记录
-func (s *Service) createUpstreamFulfillment(orderID uint, uf *procurementcontract.Fulfillment, now time.Time) error {
-	return s.orderLifecycle.CreateUpstreamFulfillment(orderID, uf, now)
-}
-
 // isUpstreamTransitionAllowed 上游回调允许的采购单状态转换：
 // 已交付、已全额退款、已取消的采购单不再接受 delivered / canceled；
 // 退款类回调不受限（部分退款可能先于交付到达）。

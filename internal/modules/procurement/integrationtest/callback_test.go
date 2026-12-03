@@ -1,6 +1,7 @@
 package procurement_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -194,7 +195,30 @@ func TestHandleUpstreamCallback_Delivered_SynchronizesParentStatus(t *testing.T)
 	proc := createTestProcurementOrder(t, db, 1, child.ID, child.OrderNo, constants.ProcurementStatusAccepted)
 
 	svc := newTestProcurementService(db, newTestSiteConnectionService(db, "test-key", t.TempDir()))
-	if err := svc.HandleUpstreamCallback(proc.ID, "delivered", nil); err != nil {
+	for _, empty := range []*procurementcontract.Fulfillment{nil, {Payload: "  "}} {
+		if err := svc.HandleUpstreamCallback(proc.ID, "delivered", empty); err == nil {
+			t.Fatal("accepted empty delivery")
+		}
+	}
+	f := &procurementcontract.Fulfillment{Payload: "test-only"}
+	if err := db.Exec("CREATE TRIGGER fail_rollup BEFORE UPDATE OF status ON orders WHEN NEW.id = " + fmt.Sprint(parent.ID) + " BEGIN SELECT RAISE(ABORT, 'fixture failure'); END").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.HandleUpstreamCallback(proc.ID, "delivered", f); err == nil {
+		t.Fatal("expected parent update error")
+	}
+	var unchanged ProcurementOrder
+	if err := db.First(&unchanged, proc.ID).Error; err != nil || unchanged.Status != "accepted" {
+		t.Fatalf("procurement not retryable: %v", err)
+	}
+	var receipts int64
+	if err := db.Model(&fulfillmentdomain.Fulfillment{}).Where("order_id=?", child.ID).Count(&receipts).Error; err != nil || receipts != 0 {
+		t.Fatal("receipt escaped rollback")
+	}
+	if err := db.Exec("DROP TRIGGER fail_rollup").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.HandleUpstreamCallback(proc.ID, "delivered", f); err != nil {
 		t.Fatalf("HandleUpstreamCallback: %v", err)
 	}
 

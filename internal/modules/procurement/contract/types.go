@@ -2,6 +2,7 @@ package contract
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	procurementdomain "github.com/dujiao-next/internal/modules/procurement/domain"
@@ -26,6 +27,46 @@ type Fulfillment struct {
 	Payload      string
 	DeliveryData jsonmap.JSON
 	DeliveredAt  *time.Time
+}
+
+// HasContent distinguishes a delivery from a status-only callback. Automatic
+// card deliveries require the actual payload, even if metadata is supplied.
+func (f *Fulfillment) HasContent() bool {
+	if f == nil {
+		return false
+	}
+	if strings.TrimSpace(f.Payload) != "" {
+		return true
+	}
+	if f.Type == "auto" {
+		return false
+	}
+	for _, value := range f.DeliveryData {
+		if containsDeliveryText(value) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsDeliveryText(value any) bool {
+	switch v := value.(type) {
+	case string:
+		return strings.TrimSpace(v) != ""
+	case map[string]any:
+		for key, nested := range v {
+			if key != "key" && containsDeliveryText(nested) {
+				return true
+			}
+		}
+	case []any:
+		for _, nested := range v {
+			if containsDeliveryText(nested) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 type CreateOrderRequest struct {
