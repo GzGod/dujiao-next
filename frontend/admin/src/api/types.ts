@@ -863,6 +863,7 @@ export interface AdminResellerProfile {
   id: number
   user_id: number
   status: string
+  apply_domain?: string
   apply_reason?: string
   reject_reason?: string
   default_markup_percent: string
