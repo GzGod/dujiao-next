@@ -25,13 +25,27 @@
     </div>
 
 
-    <div class="xpc__price">
-      <strong><i>{{ symbol }}</i>{{ priceText }}</strong>
-      <span v-if="originalText" class="xpc__was">{{ symbol }}{{ originalText }}</span>
-      <del v-if="official">{{ t('xgai.card.official', { cny: official.officialCny }) }}</del>
+    <div class="xpc__mid">
+      <div class="xpc__mid-left">
+        <div class="xpc__price">
+          <strong><i>{{ symbol }}</i>{{ priceText }}</strong>
+          <span v-if="originalText" class="xpc__was">{{ symbol }}{{ originalText }}</span>
+        </div>
+        <p v-if="official" class="xpc__save">{{ t('xgai.card.save', { amount: official.savingCny }) }}</p>
+        <p v-else class="xpc__save xpc__save--muted">{{ stockText }}</p>
+      </div>
+      <div class="xpc__pass" :class="`xpc__pass--${passCard.theme}`" aria-hidden="true">
+        <span class="xpc__pass-wm">{{ passCard.watermark }}</span>
+        <div class="xpc__pass-text">
+          <small>{{ passCard.eyebrow }}</small>
+          <b>{{ passCard.label }}</b>
+        </div>
+        <span class="xpc__pass-orb">
+          <img v-if="logo" :src="logo" alt="" />
+          <span v-else>{{ passCard.watermark.slice(0, 1) }}</span>
+        </span>
+      </div>
     </div>
-    <p v-if="official" class="xpc__save">{{ t('xgai.card.save', { amount: official.savingCny }) }}</p>
-    <p v-else class="xpc__save xpc__save--muted">{{ stockText }}</p>
 
     <div class="xpc__cta-wrap">
       <span v-if="gptTier === 'pro200' || gptTier === 'pro500'" class="xpc__cta-pulse" aria-hidden="true" />
@@ -82,6 +96,31 @@ const gptTier = computed(() => {
   if (/gpt\s*plus/i.test(s)) return 'plus'
   if (/gpt\s*go/i.test(s)) return 'go'
   return ''
+})
+
+const passCard = computed(() => {
+  const s = title.value
+  switch (gptTier.value) {
+    case 'go':
+      return { theme: 'go', eyebrow: 'ChatGPT', label: 'Go 月卡', watermark: 'Go' }
+    case 'plus':
+      return { theme: 'plus', eyebrow: 'ChatGPT', label: 'Plus 月卡', watermark: 'Plus' }
+    case 'pro100':
+      return { theme: 'pro100', eyebrow: 'ChatGPT', label: 'Pro 100', watermark: 'Pro' }
+    case 'pro200':
+      return { theme: 'pro200', eyebrow: 'ChatGPT', label: 'Pro 200', watermark: 'Pro' }
+    case 'pro500':
+      return { theme: 'pro500', eyebrow: 'ChatGPT', label: 'Pro 500', watermark: '500' }
+  }
+  if (/升级|upgrade/i.test(s)) return { theme: 'plus', eyebrow: 'ChatGPT', label: '套餐升级', watermark: 'UP' }
+  if (/短信|接码|sms/i.test(s)) return { theme: 'teal', eyebrow: 'OpenAI', label: '实体接码', watermark: 'SMS' }
+  if (/claude/i.test(s)) {
+    const label = /ultra/i.test(s) ? 'Ultra' : /max/i.test(s) ? 'Max 号' : /pro/i.test(s) ? 'Pro 号' : 'Claude'
+    return { theme: 'claude', eyebrow: 'Claude', label, watermark: 'AI' }
+  }
+  if (/gemini/i.test(s)) return { theme: 'gemini', eyebrow: 'Google', label: 'Gemini', watermark: 'Pro' }
+  if (/ip|住宅/i.test(s)) return { theme: 'teal', eyebrow: 'Proxy', label: '住宅 IP', watermark: 'IP' }
+  return { theme: 'slate', eyebrow: brandLabel.value || 'AI', label: '会员卡', watermark: 'AI' }
 })
 
 const startBtnPixels = () => {
@@ -480,14 +519,110 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
 .xpc:focus-visible { border-color: var(--x-blue); outline: none; }
 @media (prefers-reduced-motion: reduce) { .xpc, .xpc-preview::backdrop, .xpc-preview__description, .xpc-paper__close { animation: none; transition: none; } }
 
+.xpc__mid {
+  margin-top: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+}
+.xpc__mid-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
 .xpc__price {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--x-line);
+  gap: 4px 8px;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.xpc__pass {
+  position: relative;
+  flex: 0 0 112px;
+  height: 60px;
+  border-radius: 12px;
+  padding: 7px 8px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.xpc:hover .xpc__pass {
+  transform: translateY(-2px) scale(1.03);
+}
+.xpc__pass--go { background: linear-gradient(135deg, #5eead4 0%, #14b8a6 55%, #0f766e 100%); }
+.xpc__pass--plus { background: linear-gradient(135deg, #38bdf8 0%, #2563eb 60%, #1e3a8a 100%); }
+.xpc__pass--pro100 { background: linear-gradient(135deg, #a78bfa 0%, #6366f1 55%, #3730a3 100%); }
+.xpc__pass--pro200 { background: linear-gradient(135deg, #c084fc 0%, #7c3aed 55%, #3b0764 100%); }
+.xpc__pass--pro500 { background: linear-gradient(135deg, #67e8f9 0%, #0284c7 52%, #1e3a8a 100%); }
+.xpc__pass--claude { background: linear-gradient(135deg, #fbbf24 0%, #ea580c 60%, #7c2d12 100%); }
+.xpc__pass--gemini { background: linear-gradient(135deg, #93c5fd 0%, #6366f1 58%, #312e81 100%); }
+.xpc__pass--teal { background: linear-gradient(135deg, #34d399 0%, #0d9488 60%, #115e59 100%); }
+.xpc__pass--slate { background: linear-gradient(135deg, #64748b 0%, #334155 60%, #0f172a 100%); }
+.xpc__pass-wm {
+  position: absolute;
+  right: 4px;
+  bottom: -6px;
+  font-size: 26px;
+  font-weight: 800;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.14);
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+.xpc__pass-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.xpc__pass-text small {
+  font-size: 9px;
+  font-weight: 500;
+  opacity: 0.9;
+}
+.xpc__pass-text b {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.xpc__pass-orb {
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.xpc__pass-orb img {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+.xpc__pass-orb span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
 }
 .xpc__price strong {
   color: var(--x-blue);
