@@ -315,15 +315,17 @@ func handleAliasSubmit(
 		return
 	}
 	var parsed struct {
-		OK   bool                   `json:"ok"`
-		Msg  string                 `json:"msg"`
-		Data map[string]interface{} `json:"data"`
+		OK         bool                   `json:"ok"`
+		StatusCode *int                   `json:"status_code"`
+		Msg        string                 `json:"msg"`
+		Data       map[string]interface{} `json:"data"`
 	}
 	if err := json.Unmarshal(rawResp, &parsed); err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"status_code": 502, "msg": "核销网关响应异常"})
 		return
 	}
-	if respStatus == http.StatusOK && parsed.OK && parsed.Data != nil {
+	isSuccess := parsed.OK || (parsed.StatusCode != nil && *parsed.StatusCode == 0)
+	if respStatus == http.StatusOK && isSuccess && parsed.Data != nil {
 		if receipt, ok := parsed.Data["receipt"].(string); ok && receipt != "" {
 			maxAge := 0
 			if v, ok := parsed.Data["receipt_max_age"].(float64); ok {
