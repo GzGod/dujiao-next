@@ -192,8 +192,7 @@ func handleAliasVerify(c *gin.Context, ctx context.Context, app *container.Conta
 
 func handleAliasProgress(c *gin.Context, ctx context.Context, alias *procurementdomain.RedemptionAlias) {
 	respStatus, data, err := postCodexgoJSON(ctx, "/progress", map[string]interface{}{
-		"code":          alias.RawCode,
-		"include_steps": true,
+		"code": alias.RawCode,
 	})
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"status_code": 502, "msg": "核销网关暂不可用"})
@@ -373,20 +372,23 @@ func postCodexgoJSON(ctx context.Context, path string, body interface{}) (int, [
 
 func relayCodexgoResponse(c *gin.Context, respStatus int, raw []byte) {
 	var parsed struct {
-		OK   bool                   `json:"ok"`
-		Msg  string                 `json:"msg"`
-		Data map[string]interface{} `json:"data"`
+		StatusCode *int                   `json:"status_code"`
+		Msg        string                 `json:"msg"`
+		Data       map[string]interface{} `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"status_code": 502, "msg": "核销网关响应异常"})
 		return
 	}
-	if respStatus == http.StatusOK && parsed.OK {
+	if respStatus == http.StatusOK && parsed.StatusCode != nil && *parsed.StatusCode == 0 && parsed.Data != nil {
 		if parsed.Data != nil {
 			delete(parsed.Data, "code")
 		}
 		c.JSON(http.StatusOK, gin.H{"status_code": 0, "data": parsed.Data})
 		return
+	}
+	if respStatus < 400 {
+		respStatus = http.StatusBadGateway
 	}
 	msg := parsed.Msg
 	if msg == "" {
