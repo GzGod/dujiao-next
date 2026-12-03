@@ -3,6 +3,7 @@ package resellerbootstrap
 import (
 	"context"
 	"github.com/dujiao-next/internal/app/container"
+	"github.com/dujiao-next/internal/models"
 	resellerapp "github.com/dujiao-next/internal/modules/reseller/application"
 	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
 	"github.com/dujiao-next/internal/modules/reseller/infrastructure/origin"
@@ -39,10 +40,10 @@ func New(c *container.Container) Handlers {
 	)
 	user.SetFrontendService(resellerapp.NewFrontendService(c.ResellerStore))
 	userOrder := userhttp.NewUserOrderHandler(c.ResellerOrderService)
-	if c.ProcurementOrderService != nil && c.SiteConnectionService != nil && c.DB != nil {
+	if c.ProcurementOrderService != nil && c.SiteConnectionService != nil && models.DB != nil {
 		procSvc := c.ProcurementOrderService
 		connSvc := c.SiteConnectionService
-		db := c.DB
+		db := models.DB
 		userOrder.RefreshRedemption = func(ctx context.Context, detail *resellercontract.OrderDetail) {
 			if detail == nil || len(detail.Redemption) == 0 {
 				return
