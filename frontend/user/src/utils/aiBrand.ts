@@ -6,11 +6,12 @@
 export type AiBrand = 'openai' | 'grok' | 'other'
 
 /** 品牌在商品中心的展示顺序：GPT 系列最前 */
-const GROUP_ORDER = ['openai', 'claude', 'gemini', 'kyc', 'ip', 'grok', 'other'] as const
+const GROUP_ORDER = ['openai', 'claude', 'gemini', 'mac', 'kyc', 'ip', 'grok', 'other'] as const
 type ProductGroup = typeof GROUP_ORDER[number]
 
 export function storefrontGroup(product: any): ProductGroup {
   const slug = String(product?.category?.slug || '').trim().toLowerCase()
+  if (slug === 'mac-rental' || slug === 'mac') return 'mac'
   if (slug === 'claude-accounts' || slug === 'claude') return 'claude'
   if (slug === 'openai' || slug === 'chatgpt') return 'openai'
   if (slug === 'gemini' || slug === 'ip') return slug

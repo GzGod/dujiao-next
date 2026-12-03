@@ -250,7 +250,7 @@ usePageSeo({ title: () => t('xgai.seo.title'), description: () => t('xgai.seo.de
 // ---------- 商品 ----------
 const products = ref<any[]>([])
 const loading = ref(true)
-type Filter = 'all' | 'openai' | 'claude' | 'gemini' | 'kyc' | 'ip'
+type Filter = 'all' | 'openai' | 'claude' | 'gemini' | 'mac' | 'kyc' | 'ip'
 const filter = ref<Filter>('all')
 const findByTitle = (pattern: RegExp) => products.value.filter(p => pattern.test(getLocalizedText(p.title))).sort((a,b) => Number(a.price_amount)-Number(b.price_amount))[0] || null
 const matchesFilter = (p: any, f: Filter) => f === 'all' || storefrontGroup(p) === f
@@ -260,6 +260,7 @@ const filters = computed(() => {
     { value: 'openai', label: 'ChatGPT' },
     { value: 'claude', label: 'Claude' },
     { value: 'gemini', label: 'Gemini' },
+    { value: 'mac', label: 'Mac 租赁' },
     { value: 'kyc', label: 'KYC' },
     { value: 'ip', label: 'IP' },
   ]
