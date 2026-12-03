@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/dujiao-next/internal/logger"
 	"io"
 	"net/http"
 	"strings"
@@ -125,7 +126,7 @@ func (h *Handler) handleEpusdtCallback(c *gin.Context) bool {
 		ginutil.RequestLog(c).Debugw("epusdt_callback_feature_missing", "has_pid", strings.TrimSpace(probe.PID) != "", "has_trade_id", probe.TradeID != "", "has_order_id", probe.OrderID != "")
 		return false
 	}
-	ginutil.RequestLog(c).Infow("epusdt_callback_received", "pid", probe.PID, "trade_id", probe.TradeID, "order_id", probe.OrderID, "body_size", len(body))
+	ginutil.RequestLog(c).Infow("epusdt_callback_received", "pid", probe.PID, "trade_id", logger.MaskReference(probe.TradeID), "order_id", probe.OrderID, "body_size", len(body))
 	return h.processBodyCallback(c, body, bodyCallback{
 		providerType: constants.PaymentProviderEpusdt, logPrefix: "epusdt",
 		orderNo: probe.OrderID, providerRef: probe.TradeID,
@@ -147,10 +148,10 @@ func (h *Handler) handleBepusdtCallback(c *gin.Context) bool {
 		return false
 	}
 	if probe.TradeID == "" || probe.OrderID == "" {
-		ginutil.RequestLog(c).Debugw("bepusdt_callback_missing_fields", "trade_id", probe.TradeID, "order_id", probe.OrderID)
+		ginutil.RequestLog(c).Debugw("bepusdt_callback_missing_fields", "trade_id", logger.MaskReference(probe.TradeID), "order_id", probe.OrderID)
 		return false
 	}
-	ginutil.RequestLog(c).Infow("bepusdt_callback_received", "trade_id", probe.TradeID, "order_id", probe.OrderID, "body_size", len(body))
+	ginutil.RequestLog(c).Infow("bepusdt_callback_received", "trade_id", logger.MaskReference(probe.TradeID), "order_id", probe.OrderID, "body_size", len(body))
 	return h.processBodyCallback(c, body, bodyCallback{
 		providerType: constants.PaymentProviderBepusdt, logPrefix: "bepusdt",
 		orderNo: probe.OrderID, providerRef: probe.TradeID,
@@ -173,7 +174,7 @@ func (h *Handler) processBodyCallback(c *gin.Context, body []byte, callback body
 	if err != nil || payment == nil {
 		payment, err = h.payments.GetLatestByProviderRef(strings.TrimSpace(callback.providerRef))
 		if err != nil || payment == nil {
-			log.Warnw(callback.logPrefix+"_callback_payment_not_found", "order_no", callback.orderNo, "provider_ref", callback.providerRef, "error", err)
+			log.Warnw(callback.logPrefix+"_callback_payment_not_found", "order_no", callback.orderNo, "provider_ref", logger.MaskReference(callback.providerRef), "error", err)
 			respondBodyCallback(c, callback, false)
 			return true
 		}

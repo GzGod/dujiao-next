@@ -2,6 +2,7 @@ package application
 
 import (
 	"fmt"
+	"github.com/dujiao-next/internal/logger"
 	"net/netip"
 	"strings"
 	"time"
@@ -60,7 +61,7 @@ func (s *PaymentService) HandleCallback(input PaymentCallbackInput) (*paymentdom
 		"target_status", status,
 		"callback_channel_id", input.ChannelID,
 		"callback_order_no", strings.TrimSpace(input.OrderNo),
-		"callback_provider_ref", strings.TrimSpace(input.ProviderRef),
+		"callback_provider_ref", logger.MaskReference(strings.TrimSpace(input.ProviderRef)),
 		"callback_currency", strings.ToUpper(strings.TrimSpace(input.Currency)),
 		"callback_amount", input.Amount.String(),
 	)
@@ -109,21 +110,6 @@ func (s *PaymentService) HandleCallback(input PaymentCallbackInput) (*paymentdom
 		return nil, err
 	}
 
-	// 幂等处理：已成功的不再回退状态。
-	// 人工确认需要继续进入事务，由 applyPaymentUpdate 在锁内判断订单是否仍需恢复。
-	if payment.Status == constants.PaymentStatusSuccess && !input.manualConfirm {
-		log.Infow("payment_callback_idempotent_success",
-			"current_status", payment.Status,
-		)
-		return s.updateCallbackMeta(payment, constants.PaymentStatusSuccess, input)
-	}
-	if payment.Status == status && !input.manualConfirm {
-		log.Infow("payment_callback_idempotent_same_status",
-			"current_status", payment.Status,
-		)
-		return s.updateCallbackMeta(payment, status, input)
-	}
-
 	previousStatus := payment.Status
 	now := time.Now()
 	updated, processedOrder, orderPaid, err := s.applyPaymentUpdate(payment, order, status, input, now)
@@ -159,6 +145,21 @@ func validateCallbackPaymentFacts(payment *paymentdomain.Payment, businessOrderN
 	}
 	if !matchesBusinessOrderNo(input.OrderNo, businessOrderNo, payment) {
 		return ErrPaymentInvalid
+	}
+	// These gateways use the same transaction identifier at creation and settlement.
+	if payment.ProviderType == constants.PaymentProviderXorpay || payment.ProviderType == constants.PaymentProviderEpusdt {
+		storedRef := strings.TrimSpace(payment.ProviderRef)
+		incomingRef := strings.TrimSpace(input.ProviderRef)
+		if storedRef != "" && incomingRef != "" && storedRef != incomingRef {
+			paymentLogger(
+				"payment_id", payment.ID,
+				"channel_id", payment.ChannelID,
+				"provider_type", payment.ProviderType,
+				"stored_ref", logger.MaskReference(storedRef),
+				"incoming_ref", logger.MaskReference(incomingRef),
+			).Warnw("payment_callback_provider_ref_conflict")
+			return fmt.Errorf("%w: gateway transaction reference conflict", ErrPaymentInvalid)
+		}
 	}
 	currency := strings.TrimSpace(input.Currency)
 	if status == constants.PaymentStatusSuccess {
@@ -205,6 +206,23 @@ func canAdoptVerifiedLegacyDujiaoPayCurrency(payment *paymentdomain.Payment, sta
 	return true
 }
 
+// A bound XorPay or EPUSDT reference identifies the original gateway payment.
+func updateCallbackReference(payment *paymentdomain.Payment, ref string, fillOnly bool) bool {
+	if payment.ProviderType == constants.PaymentProviderXorpay || payment.ProviderType == constants.PaymentProviderEpusdt {
+		ref = strings.TrimSpace(ref)
+		if strings.TrimSpace(payment.ProviderRef) != "" {
+			return false
+		}
+	} else if fillOnly && payment.ProviderRef != "" {
+		return false
+	}
+	if ref == "" || ref == payment.ProviderRef {
+		return false
+	}
+	payment.ProviderRef = ref
+	return true
+}
+
 func adoptVerifiedLegacyDujiaoPayCurrency(payment *paymentdomain.Payment, status string, input PaymentCallbackInput) bool {
 	if !canAdoptVerifiedLegacyDujiaoPayCurrency(payment, status, input) {
 		return false
@@ -218,14 +236,9 @@ func adoptVerifiedLegacyDujiaoPayCurrency(payment *paymentdomain.Payment, status
 	return true
 }
 
-func (s *PaymentService) updateCallbackMeta(payment *paymentdomain.Payment, status string, input PaymentCallbackInput) (*paymentdomain.Payment, error) {
-	return updateCallbackMetaWithRepo(s.paymentRepo, payment, status, input)
-}
-
 func updateCallbackMetaWithRepo(repo paymentcontract.Store, payment *paymentdomain.Payment, status string, input PaymentCallbackInput) (*paymentdomain.Payment, error) {
 	updated := adoptVerifiedLegacyDujiaoPayCurrency(payment, status, input)
-	if input.ProviderRef != "" && payment.ProviderRef == "" {
-		payment.ProviderRef = input.ProviderRef
+	if updateCallbackReference(payment, input.ProviderRef, true) {
 		updated = true
 	}
 	if input.Payload != nil {
@@ -385,9 +398,7 @@ func (s *PaymentService) applyPaymentUpdate(payment *paymentdomain.Payment, orde
 		lockedPayment.Status = status
 		lockedPayment.CallbackAt = &now
 		lockedPayment.UpdatedAt = now
-		if input.ProviderRef != "" {
-			lockedPayment.ProviderRef = input.ProviderRef
-		}
+		updateCallbackReference(lockedPayment, input.ProviderRef, false)
 		if input.Payload != nil {
 			lockedPayment.ProviderPayload = mergeProviderPayload(lockedPayment.ProviderPayload, input.Payload)
 		}

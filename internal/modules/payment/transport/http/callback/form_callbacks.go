@@ -3,6 +3,7 @@ package paymentcallbackhttp
 import (
 	"errors"
 	"fmt"
+	"github.com/dujiao-next/internal/logger"
 	"net/http"
 	"strings"
 
@@ -139,7 +140,7 @@ func (h *Handler) handleXorpayCallback(c *gin.Context) bool {
 		log.Debugw("xorpay_callback_not_matched")
 		return false
 	}
-	log.Infow("xorpay_callback_received", "client_ip", c.ClientIP(), "order_id", orderID, "aoid", aoid,
+	log.Infow("xorpay_callback_received", "client_ip", c.ClientIP(), "order_id", orderID, "aoid", logger.MaskReference(aoid),
 		"pay_price", strings.TrimSpace(getFirstValue(form, "pay_price")))
 
 	payment, err := h.payments.GetByGatewayOrderNo(orderID)
@@ -147,7 +148,7 @@ func (h *Handler) handleXorpayCallback(c *gin.Context) bool {
 		payment, err = h.payments.GetLatestByProviderRef(aoid)
 	}
 	if err != nil || payment == nil {
-		log.Warnw("xorpay_callback_payment_not_found", "order_id", orderID, "aoid", aoid, "error", err)
+		log.Warnw("xorpay_callback_payment_not_found", "order_id", orderID, "aoid", logger.MaskReference(aoid), "error", err)
 		c.String(http.StatusNotFound, constants.XorpayCallbackFail)
 		return true
 	}
@@ -168,7 +169,7 @@ func (h *Handler) handleXorpayCallback(c *gin.Context) bool {
 		log.Warnw("xorpay_callback_handle_failed", "payment_id", payment.ID, "channel_id", channel.ID, "order_id", orderID, "error", err)
 		h.enqueuePaymentExceptionAlert(c, jsonmap.JSON{
 			"alert_type": "xorpay_callback_handle_failed", "alert_level": "error",
-			"payment_id": fmt.Sprintf("%d", payment.ID), "order_id": orderID, "aoid": aoid,
+			"payment_id": fmt.Sprintf("%d", payment.ID), "order_id": orderID, "aoid": logger.MaskReference(aoid),
 			"message": strings.TrimSpace(err.Error()), "provider": constants.PaymentProviderXorpay,
 		})
 		c.String(http.StatusInternalServerError, constants.XorpayCallbackFail)

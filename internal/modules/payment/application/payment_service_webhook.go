@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"github.com/dujiao-next/internal/logger"
 	"strings"
 	"time"
 
@@ -298,7 +299,7 @@ func (s *PaymentService) commitVerifiedWebhook(
 	log.Infow("payment_webhook_parsed",
 		"channel_id", channel.ID,
 		"order_no", result.OrderNo,
-		"provider_ref", result.ProviderRef,
+		"provider_ref", logger.MaskReference(result.ProviderRef),
 		"status", result.Status,
 	)
 
@@ -307,7 +308,7 @@ func (s *PaymentService) commitVerifiedWebhook(
 		log.Infow("payment_webhook_status_ignored",
 			"channel_id", channel.ID,
 			"order_no", result.OrderNo,
-			"provider_ref", result.ProviderRef,
+			"provider_ref", logger.MaskReference(result.ProviderRef),
 		)
 		return nil, "", nil
 	}
@@ -318,7 +319,7 @@ func (s *PaymentService) commitVerifiedWebhook(
 			log.Infow("payment_webhook_payment_not_found",
 				"channel_id", channel.ID,
 				"order_no", result.OrderNo,
-				"provider_ref", result.ProviderRef,
+				"provider_ref", logger.MaskReference(result.ProviderRef),
 				"status", result.Status,
 			)
 			return nil, result.Status, nil
@@ -326,7 +327,7 @@ func (s *PaymentService) commitVerifiedWebhook(
 		log.Warnw("payment_webhook_payment_lookup_failed",
 			"channel_id", channel.ID,
 			"order_no", result.OrderNo,
-			"provider_ref", result.ProviderRef,
+			"provider_ref", logger.MaskReference(result.ProviderRef),
 			"status", result.Status,
 			"error", err,
 		)
@@ -373,7 +374,7 @@ func (s *PaymentService) commitVerifiedWebhook(
 			"channel_id", channel.ID,
 			"payment_id", payment.ID,
 			"order_no", result.OrderNo,
-			"provider_ref", result.ProviderRef,
+			"provider_ref", logger.MaskReference(result.ProviderRef),
 			"status", result.Status,
 			"error", err,
 		)
@@ -383,7 +384,7 @@ func (s *PaymentService) commitVerifiedWebhook(
 		"channel_id", channel.ID,
 		"payment_id", updated.ID,
 		"order_no", result.OrderNo,
-		"provider_ref", result.ProviderRef,
+		"provider_ref", logger.MaskReference(result.ProviderRef),
 		"status", updated.Status,
 	)
 	return updated, result.Status, nil

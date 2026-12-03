@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	riskdomain "github.com/dujiao-next/internal/modules/orderrisk/domain"
 	"net/http"
@@ -43,6 +44,8 @@ import (
 )
 
 type okpayCallbackFixture struct {
+	db          *gorm.DB
+	service     *paymentapp.PaymentService
 	orderRepo   ordercontract.Store
 	paymentRepo paymentcontract.Store
 	handler     *paymentcallback.Handler
@@ -182,6 +185,7 @@ func newOkpayCallbackFixture(t *testing.T) *okpayCallbackFixture {
 	})
 
 	return &okpayCallbackFixture{
+		db: db, service: paymentService,
 		orderRepo:   orderRepo,
 		paymentRepo: paymentRepo,
 		handler:     paymentcallback.NewHandler(callbackServiceTestAdapter{payments: paymentService}, paymentRepo, channelRepo, nil),
@@ -318,4 +322,51 @@ func hmacSHA256HexUpper(base string, token string) string {
 	mac := hmac.New(sha256.New, []byte(token))
 	mac.Write([]byte(base))
 	return strings.ToUpper(hex.EncodeToString(mac.Sum(nil)))
+}
+
+func TestConcurrentCallbackReferenceBinding(t *testing.T) {
+	f := newOkpayCallbackFixture(t)
+	sqlDB, err := f.db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// SQLite has no row locks. Serialize database access while racing both callers.
+	sqlDB.SetMaxOpenConns(1)
+	f.payment.ProviderType = constants.PaymentProviderXorpay
+	f.payment.ProviderRef = ""
+	if err := f.paymentRepo.Update(f.payment); err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	call := func(ref string) error {
+		_, err := f.service.HandleCallback(paymentapp.PaymentCallbackInput{PaymentID: f.payment.ID, OrderNo: f.order.OrderNo, Status: constants.PaymentStatusPending, ProviderRef: ref})
+		return err
+	}
+	for _, ref := range []string{"first", "second"} {
+		go func(ref string) { <-start; results <- call(ref) }(ref)
+	}
+	close(start)
+	successes := 0
+	for i := 0; i < 2; i++ {
+		err := <-results
+		if err == nil {
+			successes++
+		} else if !errors.Is(err, paymentapp.ErrPaymentInvalid) {
+			t.Fatal(err)
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("accepted %d conflicting references", successes)
+	}
+	stored, err := f.paymentRepo.GetByID(f.payment.ID)
+	if err != nil || stored == nil {
+		t.Fatalf("read payment: %v", err)
+	}
+	if stored.ProviderRef != "first" && stored.ProviderRef != "second" {
+		t.Fatal("missing bound reference")
+	}
+	if err := call(stored.ProviderRef); err != nil {
+		t.Fatalf("repeat callback: %v", err)
+	}
 }

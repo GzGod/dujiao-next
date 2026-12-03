@@ -1,6 +1,7 @@
 package application
 
 import (
+	"github.com/dujiao-next/internal/logger"
 	"strings"
 	"time"
 
@@ -18,7 +19,7 @@ func (s *PaymentService) handleWalletRechargeCallback(payment *paymentdomain.Pay
 		"recharge_no", strings.TrimSpace(input.OrderNo),
 		"target_status", status,
 		"callback_channel_id", input.ChannelID,
-		"callback_provider_ref", strings.TrimSpace(input.ProviderRef),
+		"callback_provider_ref", logger.MaskReference(strings.TrimSpace(input.ProviderRef)),
 		"callback_currency", strings.ToUpper(strings.TrimSpace(input.Currency)),
 		"callback_amount", input.Amount.String(),
 	)
@@ -40,31 +41,9 @@ func (s *PaymentService) handleWalletRechargeCallback(payment *paymentdomain.Pay
 		return nil, err
 	}
 
-	// 幂等处理：已成功状态仅更新回调元信息。
-	if payment.Status == constants.PaymentStatusSuccess {
-		log.Infow("wallet_recharge_callback_idempotent_success",
-			"current_status", payment.Status,
-		)
-		return s.updateCallbackMeta(payment, constants.PaymentStatusSuccess, input)
-	}
-	if payment.Status == status {
-		log.Infow("wallet_recharge_callback_idempotent_same_status",
-			"current_status", payment.Status,
-		)
-		return s.updateCallbackMeta(payment, status, input)
-	}
-	if !canApplyWalletRechargeCallback(payment.Status, recharge.Status, status) {
-		log.Infow("wallet_recharge_callback_ignored_terminal_transition",
-			"current_payment_status", payment.Status,
-			"current_recharge_status", recharge.Status,
-			"target_status", status,
-		)
-		return s.updateCallbackMeta(payment, payment.Status, input)
-	}
-
 	// Initialize the account before opening the callback transaction so every
 	// monitored callback can serialize on the same wallet row.
-	if status == constants.PaymentStatusSuccess && strings.EqualFold(strings.TrimSpace(payment.ChannelType), constants.PaymentChannelTypeAlipay) {
+	if payment.Status != constants.PaymentStatusSuccess && canApplyWalletRechargeCallback(payment.Status, recharge.Status, status) && status == constants.PaymentStatusSuccess && strings.EqualFold(strings.TrimSpace(payment.ChannelType), constants.PaymentChannelTypeAlipay) {
 		if s.walletSvc == nil {
 			return nil, walletcontract.ErrAccountNotFound
 		}
@@ -164,9 +143,7 @@ func (s *PaymentService) applyWalletRechargePaymentUpdate(payment *paymentdomain
 		lockedPayment.Status = status
 		lockedPayment.CallbackAt = &now
 		lockedPayment.UpdatedAt = now
-		if input.ProviderRef != "" {
-			lockedPayment.ProviderRef = input.ProviderRef
-		}
+		updateCallbackReference(lockedPayment, input.ProviderRef, false)
 		if input.Payload != nil {
 			lockedPayment.ProviderPayload = mergeProviderPayload(lockedPayment.ProviderPayload, input.Payload)
 		}
