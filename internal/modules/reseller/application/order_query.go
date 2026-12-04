@@ -104,6 +104,7 @@ func (s *OrderQueryService) GetUserOrderDetail(userID uint, orderNo string) (*re
 	}
 	detail := &resellercontract.OrderDetail{OrderListItem: buildOrderListItem(*row)}
 	detail.Items = buildOrderItemDetails(*row)
+	detail.Deliveries = buildOrderDeliveries(row.Order)
 	return detail, nil
 }
 
@@ -315,6 +316,32 @@ func cachedOrderRedemptions(order orderdomain.Order) []resellercontract.Redempti
 			status = "unknown"
 		}
 		result = append(result, resellercontract.RedemptionProgress{OrderNo: leaf.OrderNo, Status: status, RecordedAt: delivery.UpdatedAt})
+	}
+	return result
+}
+
+func buildOrderDeliveries(order orderdomain.Order) []resellercontract.DeliveryInfo {
+	result := []resellercontract.DeliveryInfo{}
+	orders := append([]orderdomain.Order{order}, order.Children...)
+	for _, leaf := range orders {
+		d := leaf.Fulfillment
+		if d == nil {
+			continue
+		}
+		payload := strings.TrimSpace(d.Payload)
+		// 严禁把上游采购原码（GPT-...）直接暴露给分站长，仅允许买家可见的交付内容/XGAI 别名码
+		if strings.HasPrefix(strings.ToUpper(payload), "GPT-") {
+			payload = "[上游原码已隔离]"
+		}
+		result = append(result, resellercontract.DeliveryInfo{
+			OrderNo:            leaf.OrderNo,
+			Type:               d.Type,
+			Status:             d.Status,
+			Payload:            payload,
+			RedemptionProgress: d.RedemptionProgress,
+			DeliveredAt:        d.DeliveredAt,
+			UpdatedAt:          d.UpdatedAt,
+		})
 	}
 	return result
 }

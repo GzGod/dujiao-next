@@ -67,10 +67,22 @@ type OrderItemDetail struct {
 	ProfitAmount        string
 }
 
+// DeliveryInfo 分销商视角订单交付记录（仅展示发给买家的交付内容/别名核销码与核销状态，绝不暴露上游原码）。
+type DeliveryInfo struct {
+	OrderNo            string     `json:"order_no"`
+	Type               string     `json:"type"`
+	Status             string     `json:"status"`
+	Payload            string     `json:"payload"`
+	RedemptionProgress string     `json:"redemption_progress"`
+	DeliveredAt        *time.Time `json:"delivered_at,omitempty"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+}
+
 // OrderDetail 分销商视角订单详情。
 type OrderDetail struct {
 	OrderListItem
-	Items []OrderItemDetail
+	Items      []OrderItemDetail
+	Deliveries []DeliveryInfo
 }
 
 // OrderStats 分销商视角订单统计。

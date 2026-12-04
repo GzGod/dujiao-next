@@ -246,6 +246,7 @@ const router = createRouter({
                 { path: 'finance', name: 'reseller-finance', component: () => import('../views/reseller/ResellerFinance.vue') },
                 { path: 'ledger', name: 'reseller-ledger', component: () => import('../views/reseller/ResellerLedger.vue') },
                 { path: 'withdraws', name: 'reseller-withdraws', component: () => import('../views/reseller/ResellerWithdraws.vue') },
+                { path: 'telegram', name: 'reseller-telegram', component: () => import('../views/reseller/ResellerTelegramNotify.vue') },
             ],
         },
         {

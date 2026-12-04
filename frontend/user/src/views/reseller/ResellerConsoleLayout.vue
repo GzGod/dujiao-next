@@ -1,10 +1,10 @@
 <template>
-  <div class="flex min-h-screen flex-col bg-background">
-    <ResellerConsoleTopbar v-if="!builderPage" :title="currentTitle" :nav-groups="navGroups" />
+  <div class="xgai-scope xrc flex min-h-screen flex-col bg-background">
+    <XgaiHeader v-if="!builderPage" />
 
     <div :class="builderPage ? 'w-full' : 'mx-auto flex w-full max-w-7xl flex-1 gap-6 px-0 lg:px-6 lg:py-6'">
       <aside v-if="route.path !== '/reseller/apply'" class="hidden w-60 shrink-0 lg:block">
-        <div class="sticky top-20 rounded-xl border bg-card p-3 shadow-sm">
+        <div class="xrc__sidebar sticky top-20 rounded-xl border bg-card p-3 shadow-sm">
           <nav class="space-y-4">
             <div v-for="group in navGroups" :key="group.key">
               <p class="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -15,9 +15,9 @@
                   v-for="item in group.items"
                   :key="item.to"
                   :to="item.to"
-                  class="group relative flex items-center gap-2.5 rounded-lg py-2.5 pl-4 pr-3 text-sm font-semibold transition-colors"
+                  class="xrc__nav-link group relative flex items-center gap-2.5 rounded-lg py-2.5 pl-4 pr-3 text-sm font-semibold transition-colors"
                   :class="isActive(item.to)
-                    ? 'bg-accent text-foreground'
+                    ? 'is-active bg-accent text-foreground'
                     : 'text-muted-foreground hover:bg-accent hover:text-foreground'"
                 >
                   <span
@@ -56,6 +56,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
+import '../../templates/xgai/styles/xgai-reseller.css'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Banknote,
@@ -63,6 +64,7 @@ import {
   FileText,
   Globe,
   LayoutGrid,
+  Send,
   Settings,
   ShoppingBag,
   Tag,
@@ -70,7 +72,7 @@ import {
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import ResellerConsoleTopbar from '../../components/reseller-console/ResellerConsoleTopbar.vue'
+import XgaiHeader from '../../templates/xgai/layout/XgaiHeader.vue'
 import ResellerPageState from '../../components/reseller-console/ResellerPageState.vue'
 import { useResellerProfile } from '../../composables/reseller/useResellerProfile'
 import { getOnboardingProgress } from '../../utils/resellerOnboarding'
@@ -104,6 +106,7 @@ const groupDefs: Array<{ key: string; titleKey: string; items: NavDef[] }> = [
       { to: '/reseller/domains', label: 'resellerConsole.nav.domains', icon: Globe },
       { to: '/reseller/site', label: 'resellerConsole.nav.site', icon: Settings },
       { to: '/reseller/products', label: 'resellerConsole.nav.products', icon: Tag },
+      { to: '/reseller/telegram', label: 'TG 通知', icon: Send },
     ],
   },
   {
@@ -117,7 +120,10 @@ const navGroups = computed(() =>
   groupDefs.map((group) => ({
     key: group.key,
     title: t(group.titleKey),
-    items: group.items.map((item) => ({ ...item, label: t(item.label) })),
+    items: group.items.map((item) => ({
+      ...item,
+      label: item.label.startsWith('resellerConsole.') ? t(item.label) : item.label,
+    })),
   })),
 )
 
@@ -125,14 +131,6 @@ const isActive = (path: string) => {
   if (path === '/reseller') return route.path === path
   return route.path === path || route.path.startsWith(`${path}/`)
 }
-
-const currentTitle = computed(() => {
-  for (const group of navGroups.value) {
-    const hit = group.items.find((item) => isActive(item.to))
-    if (hit) return hit.label
-  }
-  return t('resellerConsole.title')
-})
 
 const canRenderCurrentModule = computed(() => canRenderResellerConsoleModule(route.path, profileState.value))
 

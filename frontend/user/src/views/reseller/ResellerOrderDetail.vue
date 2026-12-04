@@ -31,7 +31,54 @@
     <div v-else class="grid grid-cols-1 gap-5 lg:grid-cols-3">
       <!-- 左:订单信息 + 商品明细 -->
       <div class="space-y-5 lg:col-span-2">
-        <Card class="p-5 space-y-3"><div class="flex items-center justify-between"><h2 class="font-semibold">{{t('resellerUX.redemption')}}</h2><Button variant="outline" @click="reload">{{t('orders.filters.refresh')}}</Button></div><p class="text-xs text-muted-foreground">{{t('resellerUX.redemptionHint')}}</p><ResellerRedemptionProgress :entries="detail.redemption" /></Card>
+        <Card class="p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold">{{ t('resellerUX.redemption') }}</h2>
+            <Button variant="outline" size="sm" @click="reload">{{ t('orders.filters.refresh') }}</Button>
+          </div>
+          <p class="text-xs text-muted-foreground">实时同步上游核销状态，点击「刷新」可立即获取最新办理进度。</p>
+          <ResellerRedemptionProgress :entries="detail.redemption" />
+        </Card>
+
+        <!-- 发卡与交付内容（分站长售后专用，上游原码已隔离） -->
+        <Card v-if="(detail as any).deliveries?.length" class="p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold">发卡与交付记录</h2>
+            <span class="text-xs text-muted-foreground">共 {{ (detail as any).deliveries.length }} 条交付</span>
+          </div>
+          <div class="space-y-2.5">
+            <div
+              v-for="(deliv, dIdx) in (detail as any).deliveries"
+              :key="dIdx"
+              class="rounded-xl border bg-muted/30 p-3.5 space-y-2 text-sm"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-mono text-xs text-muted-foreground">{{ deliv.order_no }}</span>
+                <div class="flex items-center gap-2">
+                  <span class="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                    {{ deliv.type === 'upstream' ? '自动发码' : deliv.type === 'auto' ? '卡密发卡' : '人工交付' }}
+                  </span>
+                  <span class="text-xs text-muted-foreground">{{ formatResellerConsoleDate(deliv.delivered_at || deliv.updated_at) }}</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
+                <code class="break-all font-mono text-xs font-semibold text-foreground">{{ deliv.payload || '-' }}</code>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <ResellerCopyButton v-if="deliv.payload" :value="deliv.payload" />
+                  <a
+                    v-if="String(deliv.payload || '').startsWith('XGAI-')"
+                    :href="`https://redeem.xuegaogx.cc/?code=${encodeURIComponent(deliv.payload)}`"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex h-7 items-center rounded-md border px-2 text-xs font-medium text-primary hover:bg-muted"
+                  >
+                    核销页 ↗
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Card>
         <Card class="p-5">
           <dl class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
             <div>

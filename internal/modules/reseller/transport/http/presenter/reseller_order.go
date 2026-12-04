@@ -39,7 +39,8 @@ type ResellerOrderItemResp struct {
 
 type ResellerOrderDetailResp struct {
 	ResellerOrderResp
-	Items []ResellerOrderItemResp `json:"items"`
+	Items      []ResellerOrderItemResp         `json:"items"`
+	Deliveries []resellermodule.DeliveryInfo   `json:"deliveries"`
 }
 
 type ResellerOrderStatsResp struct {
@@ -78,7 +79,13 @@ func NewResellerOrderDetailResp(row *resellermodule.OrderDetail) ResellerOrderDe
 	if row == nil {
 		return ResellerOrderDetailResp{}
 	}
-	resp := ResellerOrderDetailResp{ResellerOrderResp: NewResellerOrderResp(row.OrderListItem)}
+	resp := ResellerOrderDetailResp{
+		ResellerOrderResp: NewResellerOrderResp(row.OrderListItem),
+		Deliveries:        row.Deliveries,
+	}
+	if resp.Deliveries == nil {
+		resp.Deliveries = []resellermodule.DeliveryInfo{}
+	}
 	for i := range row.Items {
 		item := row.Items[i]
 		resp.Items = append(resp.Items, ResellerOrderItemResp{

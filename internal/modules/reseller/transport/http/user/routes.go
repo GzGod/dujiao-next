@@ -21,6 +21,11 @@ func RegisterUserConsoleRoutes(console gin.IRoutes, handler *UserHandler) {
 	console.POST("/frontend/preview", handler.PreviewFrontend)
 	console.POST("/frontend/publish", handler.PublishFrontend)
 	console.DELETE("/frontend", handler.DisableFrontend)
+	console.GET("/telegram-notify", handler.GetTelegramNotify)
+	console.PUT("/telegram-notify", handler.UpdateTelegramNotify)
+	console.POST("/telegram-notify/bind-token", handler.CreateTelegramBindToken)
+	console.POST("/telegram-notify/unbind", handler.UnbindTelegramNotify)
+	console.POST("/telegram-notify/test", handler.SendTelegramNotifyTest)
 }
 
 // RegisterUserProductSettingRoutes 注册用户中心分销商品配置路由。

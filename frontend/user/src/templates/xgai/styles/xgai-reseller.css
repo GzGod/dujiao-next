@@ -1,0 +1,95 @@
+/* xuegaoAI Reseller Console Theme — aligned with xuegaoAI obsidian liquid-glass storefront */
+.dark .xrc {
+  background-color: #08090c;
+  background-image:
+    radial-gradient(ellipse 70% 32% at 50% -6%, rgba(59, 130, 246, 0.13), transparent 70%),
+    radial-gradient(ellipse 40% 24% at 88% 12%, rgba(99, 102, 241, 0.08), transparent 70%);
+  color: #f4f6fb;
+}
+
+.dark .xrc > header {
+  background: rgba(8, 9, 12, 0.72) !important;
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03), 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.dark .xrc > header button,
+.dark .xrc > header a[class*="inline-flex"] {
+  border-radius: 999px !important;
+  color: rgba(244, 246, 251, 0.82);
+}
+
+.dark .xrc > header button:hover,
+.dark .xrc > header a[class*="inline-flex"]:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #ffffff !important;
+}
+
+.dark .xrc .xrc__sidebar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.038) 0%, rgba(255, 255, 255, 0.018) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 32px rgba(0, 0, 0, 0.35) !important;
+}
+
+.dark .xrc .xrc__nav-link.is-active {
+  background: rgba(59, 130, 246, 0.14) !important;
+  color: #93c5fd !important;
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.25);
+}
+
+.dark .xrc .xrc__nav-link:not(.is-active):hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #f4f6fb !important;
+}
+
+/* Unified obsidian-glass cards, tables, and inputs inside Reseller Console */
+.dark .xrc [data-slot="card"],
+.dark .xrc .bg-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.036) 0%, rgba(255, 255, 255, 0.016) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.085) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.24) !important;
+}
+
+.dark .xrc table thead tr {
+  background: rgba(255, 255, 255, 0.035) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.dark .xrc table tbody tr {
+  border-color: rgba(255, 255, 255, 0.06) !important;
+  transition: background-color 0.18s ease;
+}
+
+.dark .xrc table tbody tr:hover {
+  background: rgba(59, 130, 246, 0.06) !important;
+}
+
+.dark .xrc input:not([type="checkbox"]):not([type="radio"]),
+.dark .xrc textarea,
+.dark .xrc select,
+.dark .xrc [role="combobox"] {
+  background: rgba(255, 255, 255, 0.035) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  border-radius: 12px !important;
+}
+
+.dark .xrc input:not([type="checkbox"]):not([type="radio"]):focus,
+.dark .xrc textarea:focus {
+  border-color: rgba(59, 130, 246, 0.65) !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16) !important;
+}
+
+.dark .xrc .bg-muted\/30,
+.dark .xrc .bg-muted\/50 {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.dark .xrc .bg-background {
+  background: rgba(8, 9, 12, 0.65) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
