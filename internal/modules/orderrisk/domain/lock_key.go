@@ -133,6 +133,12 @@ func NormalizeEmail(raw string) string {
 // SimilarEmail compares only bounded local parts within the same domain.
 // The caller scopes candidates to a recent, related set of orders.
 func SimilarEmail(a, b string) bool {
+	return emailWithinEdits(a, b, 2)
+}
+
+func SingleEditEmail(a, b string) bool { return emailWithinEdits(a, b, 1) }
+
+func emailWithinEdits(a, b string, cutoff int) bool {
 	a, b = NormalizeEmail(a), NormalizeEmail(b)
 	if a == "" || b == "" || a == b {
 		return false
@@ -143,7 +149,6 @@ func SimilarEmail(a, b string) bool {
 		return false
 	}
 	x, y := []rune(left), []rune(right)
-	const cutoff = 2
 	if len(x)-len(y) > cutoff || len(y)-len(x) > cutoff {
 		return false
 	}

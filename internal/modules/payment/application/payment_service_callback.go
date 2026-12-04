@@ -615,6 +615,18 @@ func (s *PaymentService) markOrderPaid(tx paymentcontract.Transaction, order *or
 	for _, previous := range recent {
 		seenRecent[previous.ID] = true
 	}
+	correctionOrders := map[uint]bool{}
+	compareContact := func(previous orderdomain.Order) bool {
+		same, similar := riskcontract.CompareGuestContacts(identity.GuestEmail, previous.GuestEmail)
+		if similar {
+			if unpaidEmailCorrection(order.CreatedAt, identity.GuestEmail, previous) {
+				correctionOrders[previous.ID] = true
+			} else {
+				facts.ApproximateContact = true
+			}
+		}
+		return same
+	}
 	shortWindow := now.Add(-time.Duration(limits.ShortMinutes) * time.Minute)
 	if order.RiskIP != "" {
 		ipHistory := ordercontract.ListFilter{RiskIP: order.RiskIP, ExcludeID: order.ID, Page: 1, PageSize: 1, SkipRelations: true}
@@ -633,8 +645,7 @@ func (s *PaymentService) markOrderPaid(tx paymentcontract.Transaction, order *or
 				if previous.GuestEmail == "" || previous.GuestEmail == identity.GuestEmail {
 					continue
 				}
-				same, similar := riskcontract.CompareGuestContacts(identity.GuestEmail, previous.GuestEmail)
-				facts.ApproximateContact = facts.ApproximateContact || similar
+				same := compareContact(previous)
 				if same {
 					facts.NewContact = false
 					if !seenRecent[previous.ID] {
@@ -685,9 +696,8 @@ func (s *PaymentService) markOrderPaid(tx paymentcontract.Transaction, order *or
 				facts.DeviceSwitch = true
 			}
 			if identity.GuestEmail != "" && previous.GuestEmail != "" && previous.GuestEmail != identity.GuestEmail {
-				same, similar := riskcontract.CompareGuestContacts(identity.GuestEmail, previous.GuestEmail)
+				same := compareContact(previous)
 				facts.DeviceSwitch = facts.DeviceSwitch || !same
-				facts.ApproximateContact = facts.ApproximateContact || similar
 			}
 		}
 	}
@@ -761,6 +771,9 @@ func (s *PaymentService) markOrderPaid(tx paymentcontract.Transaction, order *or
 			"customer_age_hours":           int64(facts.CustomerAge / time.Hour),
 			"matched_allowlist":            trusted,
 		},
+	}
+	if len(correctionOrders) > 0 {
+		riskDecision["unpaid_email_correction_orders"] = correctionOrders
 	}
 	if delayKnown {
 		riskDecision["pay_delay_seconds"] = int64(facts.PaymentDelay / time.Second)
@@ -850,4 +863,8 @@ func (s *PaymentService) markOrderPaid(tx paymentcontract.Transaction, order *or
 		return err
 	}
 	return nil
+}
+
+func unpaidEmailCorrection(created time.Time, email string, prior orderdomain.Order) bool {
+	return prior.CreatedAt.Before(created) && prior.PaidAt == nil && (prior.Status == constants.OrderStatusPendingPayment || prior.Status == constants.OrderStatusCanceled) && riskcontract.SingleEditGuestEmail(email, prior.GuestEmail)
 }

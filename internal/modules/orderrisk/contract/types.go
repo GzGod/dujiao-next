@@ -92,6 +92,8 @@ func SettlementIPBlacklisted(raw string, cfg settingssecurity.OrderRiskControlCo
 	return false
 }
 
+func SingleEditGuestEmail(a, b string) bool { return riskdomain.SingleEditEmail(a, b) }
+
 // CompareGuestContacts compares scoped risk keys without changing order identity.
 func CompareGuestContacts(a, b string) (same, similar bool) {
 	left, right := riskdomain.NormalizeEmail(a), riskdomain.NormalizeEmail(b)
