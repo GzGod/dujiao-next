@@ -42,6 +42,10 @@
       </template>
     </template>
 
+    <div v-if="initialNavigationReady && !shellReady && !appStore.loading" class="m-auto text-center" role="status">
+      <p>{{ $t('emptyState.error') }}</p>
+      <button type="button" class="mt-3 underline" @click="appStore.loadConfig()">{{ $t('emptyState.retry') }}</button>
+    </div>
     <Loading :loading="appStore.loading" />
     <Toast />
     <FloatingSupport v-if="shellReady" />
@@ -54,7 +58,7 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useHead } from '@unhead/vue'
 import { useAppStore } from './stores/app'
-import { getActiveTemplate, hasTemplateHint, rememberTemplate } from './templates/registry'
+import { getActiveTemplate, rememberTemplate } from './templates/registry'
 import Navbar from './components/Navbar.vue'
 import Footer from './components/Footer.vue'
 import Loading from './components/Loading.vue'
@@ -103,14 +107,10 @@ const isResellerConsole = computed(() => route.meta.resellerConsole === true)
 const isVault = computed(() => getActiveTemplate() === 'vault')
 const isXgai = computed(() => getActiveTemplate() === 'xgai')
 
-// 模板来自异步的站点配置。已有线索（预览覆盖 / 上次访问记住的模板）时立即渲染外壳；
-// 首次访问则等配置返回再渲染，避免先闪一下 classic 外壳。配置加载失败时由首个路由就绪兜底
-// （守卫里的加载无论成败都会结束），不会一直停在空白。
-const shellReady = ref(hasTemplateHint())
-if (!shellReady.value) {
-  watch(() => appStore.config, (config) => { if (config) shellReady.value = true }, { immediate: true })
-  void useRouter().isReady().catch(() => {}).finally(() => { shellReady.value = true })
-}
+// Cached template names cannot identify the current tenant's brand.
+const shellReady = computed(() => !!appStore.config)
+const initialNavigationReady = ref(false)
+void useRouter().isReady().then(() => { initialNavigationReady.value = true })
 watch(() => appStore.config?.storefront_template, (value) => rememberTemplate(value), { immediate: true })
 </script>
 

@@ -19,6 +19,7 @@ export const useAppStore = defineStore('app', () => {
         return String(config.value?.tenant?.mode || '').trim().toLowerCase() === 'reseller'
     })
     const siteIconHref = computed(() => {
+        if (!config.value) return 'data:,'
         const siteIcon = String(config.value?.brand?.site_icon || '').trim()
         if (siteIcon) return getImageUrl(siteIcon)
         // 未设置独立图标时，主站和分站统一使用雪糕 AI 品牌图标。
