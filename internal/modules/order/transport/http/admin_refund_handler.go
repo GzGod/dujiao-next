@@ -289,6 +289,9 @@ func (h *AdminRefundHandler) AdminManualRefundOrder(c *gin.Context) {
 		return
 	}
 	h.enqueueOrderRefundStatusEmail(order, refundRecord)
+	if h.OnOrderRefunded != nil && order != nil {
+		h.OnOrderRefunded(order)
+	}
 
 	response.Success(c, gin.H{
 		"order":         order,
