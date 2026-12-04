@@ -155,9 +155,10 @@ func tryInspectReleasedState(ctx context.Context, app *container.Container, alia
 
 func isReleasedAndResubmittable(state *procurementcontract.RedemptionState) bool {
 	return state != nil &&
-		state.CodeValid &&
 		state.ReleaseStatus == "released" &&
 		state.ReleaseMode != "refund_only" &&
+		state.Progress != "destroyed" &&
+		state.Financial != "refunded" &&
 		state.ReleaseGeneration >= 1 &&
 		state.RedemptionVersion >= 1
 }
