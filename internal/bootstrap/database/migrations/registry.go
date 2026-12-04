@@ -155,6 +155,10 @@ func AutoMigrate() error {
 	if err := ensureProcurementOrderForeignKeyConstraint(); err != nil {
 		return err
 	}
+	// Legacy rows only have the last update time. Freeze that estimate before later edits.
+	if err := db.Exec("UPDATE procurement_orders SET bill_cleared_at = updated_at WHERE status IN ('canceled','refunded') AND bill_cleared_at IS NULL").Error; err != nil {
+		return err
+	}
 	if db.Migrator().HasColumn(&productdomain.Product{}, "price_currency") {
 		if err := db.Migrator().DropColumn(&productdomain.Product{}, "price_currency"); err != nil {
 			return err

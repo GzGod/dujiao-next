@@ -68,6 +68,9 @@ func (s *Store) UpdateStatus(id uint, fromStatus, toStatus string, updates map[s
 	if updates == nil {
 		updates = map[string]interface{}{}
 	}
+	if toStatus == "canceled" || toStatus == "refunded" {
+		updates["bill_cleared_at"] = gorm.Expr("COALESCE(bill_cleared_at, ?)", time.Now())
+	}
 	updates["status"] = toStatus
 	result := s.db.Model(&procurementdomain.Order{}).
 		Where("id = ? AND deleted_at IS NULL AND status = ?", id, fromStatus).
@@ -254,6 +257,7 @@ func (s *Store) ReviewAfterSale(id uint, from, to string, adminID uint, remark s
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		updates := map[string]interface{}{"after_sale_state": to, "after_sale_admin_id": adminID, "after_sale_review_remark": remark, "updated_at": time.Now()}
 		if to == "refunded" {
+			updates["bill_cleared_at"] = gorm.Expr("COALESCE(bill_cleared_at, ?)", time.Now())
 			updates["status"] = "refunded"
 			updates["upstream_payload"] = ""
 		}

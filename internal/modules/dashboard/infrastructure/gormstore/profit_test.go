@@ -674,3 +674,36 @@ func TestRefundedCostUsesParentOrderChildrenCostBasis(t *testing.T) {
 		t.Fatalf("unexpected parent refund metrics: %+v", result)
 	}
 }
+
+func TestCreditBillProfitAcrossRefundAndCancellation(t *testing.T) {
+	repo, db := setupDashboardRepositoryTest(t)
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	product := &productdomain.Product{ID: 1}
+	order := createDashboardProfitOrderWithItem(t, db, product, "CREDIT-TEST", constants.OrderStatusRefunded, 650, 505, "test", day)
+	if err := db.Exec("INSERT INTO site_connections (id,name,base_url,api_key,api_secret,protocol) VALUES (1,'test','','','','gptget')").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("INSERT INTO procurement_orders (connection_id,local_order_id,upstream_order_no,status,upstream_amount,upstream_currency,currency) VALUES (1,?,'bill','fulfilled',500,'CNY','CNY')", order.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&orderdomain.OrderRefundRecord{OrderID: order.ID, Type: constants.OrderRefundTypeManual, Amount: money.FromDecimal(decimal.NewFromInt(650)), Currency: "CNY", CreatedAt: day.AddDate(0, 0, 1)}).Error; err != nil {
+		t.Fatal(err)
+	}
+	check := func(offset int, revenue, cost float64) {
+		t.Helper()
+		start := day.AddDate(0, 0, offset)
+		got, err := repo.GetProfitOverview(start, start.AddDate(0, 0, 1))
+		if err != nil || got.TotalRevenue != revenue || got.TotalCost != cost || got.RefundedCost != 0 {
+			t.Fatalf("day %d got %+v err %v", offset, got, err)
+		}
+	}
+	check(0, 650, 500)
+	check(1, -650, 0)
+	if err := db.Exec("UPDATE procurement_orders SET status='canceled',bill_cleared_at=?,updated_at=? WHERE local_order_id=?", day.AddDate(0, 0, 2), day.AddDate(0, 0, 3), order.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(0, 650, 500)
+	check(1, -650, 0)
+	check(2, 0, -500)
+	check(3, 0, 0)
+}

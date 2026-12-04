@@ -13,6 +13,13 @@ import (
 	dashboard "github.com/dujiao-next/internal/modules/dashboard/contract"
 )
 
+// Matched once per local order. Catalog cost remains the fallback until a bill exists.
+const creditBills = `SELECT p.* FROM procurement_orders p
+ JOIN site_connections c ON c.id = p.connection_id
+ WHERE c.protocol = 'gptget' AND p.deleted_at IS NULL AND p.upstream_amount > 0
+ AND (p.upstream_order_no <> '' OR p.upstream_order_id > 0)
+ AND p.status IN ('accepted','fulfilled','completed','canceled','refunded')`
+
 func profitOrderStatuses() []string {
 	statuses := append([]string{}, paidOrderStatuses()...)
 	return append(statuses, constants.OrderStatusRefunded)
@@ -97,6 +104,7 @@ func (r *Store) getRefundAdjustments(startAt, endAt time.Time) ([]refundAdjustme
 		`).
 		Joins("JOIN orders ON orders.id = order_items.order_id").
 		Where("order_items.deleted_at IS NULL AND orders.deleted_at IS NULL AND (orders.id IN ? OR orders.parent_id IN ?)", orderIDs, orderIDs).
+		Where("NOT EXISTS (SELECT 1 FROM (" + creditBills + ") bill WHERE bill.local_order_id = orders.id AND bill.upstream_currency = orders.currency)").
 		Group("orders.id, orders.parent_id").
 		Scan(&costRows).Error; err != nil {
 		return nil, err
@@ -130,38 +138,16 @@ func (r *Store) getRefundAdjustments(startAt, endAt time.Time) ([]refundAdjustme
 // GetProfitOverview 获取利润总览统计
 func (r *Store) GetProfitOverview(startAt, endAt time.Time) (dashboard.ProfitOverviewRow, error) {
 	result := dashboard.ProfitOverviewRow{}
-	timeWhere, timeArgs := timeRangeQuery(r.db, "orders.created_at", startAt, endAt)
-	args := append(timeArgs, profitOrderStatuses())
-	if err := r.db.Model(&orderdomain.OrderItem{}).
-		Select(`
-			COALESCE(SUM(order_items.total_price - order_items.coupon_discount), 0) as total_revenue,
-			COALESCE(SUM(order_items.cost_price * order_items.quantity), 0) as total_cost
-		`).
-		Joins("JOIN orders ON orders.id = order_items.order_id").
-		Where("order_items.deleted_at IS NULL AND orders.deleted_at IS NULL AND "+timeWhere+" AND orders.status IN ?", args...).
-		Scan(&result).Error; err != nil {
-		return result, err
-	}
-
-	refundAdjustments, err := r.getRefundAdjustments(startAt, endAt)
+	rows, err := r.GetProfitTrends(startAt, endAt)
 	if err != nil {
 		return result, err
 	}
-	paymentFeeRefunded := 0.0
-	for _, adjustment := range refundAdjustments {
-		result.TotalRevenue -= adjustment.RefundAmount
-		result.RefundedCost += adjustment.RefundedCost
-		paymentFeeRefunded += adjustment.PaymentFeeRefunded
+	for _, row := range rows {
+		result.TotalRevenue += row.Revenue
+		result.TotalCost += row.Cost
+		result.RefundedCost += row.RefundedCost
+		result.PaymentFee += row.PaymentFee
 	}
-	paymentTimeWhere, paymentTimeArgs := timeRangeQuery(r.db, "created_at", startAt, endAt)
-	paymentArgs := append(paymentTimeArgs, constants.PaymentStatusSuccess, constants.PaymentProviderWallet, constants.PaymentFeePolicyMerchantAbsorbed)
-	if err := r.db.Model(&paymentdomain.Payment{}).
-		Select("COALESCE(SUM(fee_amount), 0)").
-		Where("deleted_at IS NULL AND "+paymentTimeWhere+" AND status = ? AND provider_type <> ? AND fee_policy = ?", paymentArgs...).
-		Scan(&result.PaymentFee).Error; err != nil {
-		return result, err
-	}
-	result.PaymentFee -= paymentFeeRefunded
 	return result, nil
 }
 
@@ -172,14 +158,19 @@ func (r *Store) GetProfitTrends(startAt, endAt time.Time) ([]dashboard.ProfitTre
 	rows := make([]dashboard.ProfitTrendRow, 0)
 	timeWhere, timeArgs := timeRangeQuery(r.db, "orders.created_at", startAt, endAt)
 	args := append(timeArgs, profitOrderStatuses())
-	if err := r.db.Model(&orderdomain.OrderItem{}).Select(fmt.Sprintf(`
-		%s as day,
-		COALESCE(SUM(order_items.total_price - order_items.coupon_discount), 0) as revenue,
-		COALESCE(SUM(order_items.cost_price * order_items.quantity), 0) as cost
-	`, orderDayExpr)).
+	sales := r.db.Model(&orderdomain.OrderItem{}).Select(fmt.Sprintf(`
+ %s AS day, orders.id, orders.currency, orders.reseller_profit_amount,
+ SUM(order_items.total_price - order_items.coupon_discount) AS revenue,
+ SUM(order_items.cost_price * order_items.quantity) AS snapshot_cost`, orderDayExpr)).
 		Joins("JOIN orders ON orders.id = order_items.order_id").
 		Where("order_items.deleted_at IS NULL AND orders.deleted_at IS NULL AND "+timeWhere+" AND orders.status IN ?", args...).
-		Group(orderDayExpr).
+		Group("orders.id, orders.currency, orders.reseller_profit_amount, " + orderDayExpr)
+	if err := r.db.Table("(?) sales", sales).
+		Select(`sales.day, SUM(sales.revenue) AS revenue,
+ SUM(COALESCE((SELECT SUM(bill.upstream_amount) FROM (` + creditBills + `) bill
+ WHERE bill.local_order_id = sales.id AND bill.upstream_currency = sales.currency),sales.snapshot_cost)
+ + sales.reseller_profit_amount) AS cost`).
+		Group("sales.day").
 		Scan(&rows).Error; err != nil {
 		return nil, err
 	}
@@ -210,6 +201,26 @@ func (r *Store) GetProfitTrends(startAt, endAt time.Time) ([]dashboard.ProfitTre
 
 	byDay := make(map[string]dashboard.ProfitTrendRow, len(rows)+len(refundRows))
 	for _, row := range rows {
+		byDay[row.Day] = row
+	}
+	// A customer refund alone does not clear the supplier liability.
+	clearedAt := "COALESCE(bill.bill_cleared_at, bill.updated_at)"
+	clearedDay := dateGroupExpr(r.db, clearedAt, startAt.Location(), startAt)
+	clearedWhere, clearedArgs := timeRangeQuery(r.db, clearedAt, startAt, endAt)
+	var cleared []dashboard.ProfitTrendRow
+	if err := r.db.Table("("+creditBills+") bill").
+		Select(clearedDay+" AS day, SUM(bill.upstream_amount) AS cost").
+		Joins("JOIN orders ON orders.id = bill.local_order_id AND orders.currency = bill.upstream_currency").
+		Where("orders.deleted_at IS NULL AND orders.status IN ?", profitOrderStatuses()).
+		Where("EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = orders.id AND i.deleted_at IS NULL)").
+		Where("bill.status IN ('canceled','refunded') AND "+clearedWhere, clearedArgs...).
+		Group(clearedDay).Scan(&cleared).Error; err != nil {
+		return nil, err
+	}
+	for _, reversal := range cleared {
+		row := byDay[reversal.Day]
+		row.Day = reversal.Day
+		row.Cost -= reversal.Cost
 		byDay[row.Day] = row
 	}
 	for _, refundRow := range refundRows {
