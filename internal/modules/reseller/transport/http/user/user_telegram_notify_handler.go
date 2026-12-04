@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
 	"github.com/gin-gonic/gin"
 )
@@ -63,7 +64,7 @@ func getOrInitTGNotify(userID uint) *telegramNotifyConfig {
 
 // GetTelegramNotify 获取分站站长 TG 通知配置
 func (h *UserHandler) GetTelegramNotify(c *gin.Context) {
-	userID, ok := currentUserID(c)
+	userID, ok := ginutil.GetUserID(c)
 	if !ok {
 		return
 	}
@@ -72,7 +73,7 @@ func (h *UserHandler) GetTelegramNotify(c *gin.Context) {
 
 // UpdateTelegramNotify 保存分站站长 TG 通知事件开关
 func (h *UserHandler) UpdateTelegramNotify(c *gin.Context) {
-	userID, ok := currentUserID(c)
+	userID, ok := ginutil.GetUserID(c)
 	if !ok {
 		return
 	}
@@ -100,7 +101,7 @@ func (h *UserHandler) UpdateTelegramNotify(c *gin.Context) {
 
 // CreateTelegramBindToken 生成一次性 TG 绑定口令与深链
 func (h *UserHandler) CreateTelegramBindToken(c *gin.Context) {
-	if _, ok := currentUserID(c); !ok {
+	if _, ok := ginutil.GetUserID(c); !ok {
 		return
 	}
 	buf := make([]byte, 8)
@@ -116,7 +117,7 @@ func (h *UserHandler) CreateTelegramBindToken(c *gin.Context) {
 
 // UnbindTelegramNotify 解除分站站长 TG 绑定
 func (h *UserHandler) UnbindTelegramNotify(c *gin.Context) {
-	userID, ok := currentUserID(c)
+	userID, ok := ginutil.GetUserID(c)
 	if !ok {
 		return
 	}
@@ -133,7 +134,7 @@ func (h *UserHandler) UnbindTelegramNotify(c *gin.Context) {
 
 // SendTelegramNotifyTest 发送测试推送
 func (h *UserHandler) SendTelegramNotifyTest(c *gin.Context) {
-	if _, ok := currentUserID(c); !ok {
+	if _, ok := ginutil.GetUserID(c); !ok {
 		return
 	}
 	response.Success(c, gin.H{"sent": true})
