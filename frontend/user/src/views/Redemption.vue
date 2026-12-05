@@ -138,7 +138,7 @@
 
         <div class="redeem-actions">
           <button
-            v-if="progressStatus === 'needs_info'"
+            v-if="progressStatus === 'needs_info' || (progressStatus === 'needs_action' && progressCanSubmit)"
             type="button"
             @click="reopenForSupplement"
           >
@@ -366,6 +366,8 @@ const busy = ref(false)
 const message = ref('')
 const verified = ref<any>(null)
 const progressStatus = ref('')
+const progressActionMessage = ref('')
+const progressCanSubmit = ref(false)
 const lastCheckedText = ref('')
 
 let controller: AbortController | undefined
@@ -393,6 +395,7 @@ const statusHeadline = computed(() => {
 })
 
 const statusSubline = computed(() => {
+  if (progressActionMessage.value) return progressActionMessage.value
   if (progressStatus.value === 'completed') return flow.value.completedSub
   if (progressStatus.value === 'processing' || !progressStatus.value) return flow.value.processingSub
   return copy.value.instructions
@@ -425,6 +428,8 @@ function reset() {
   crossDevice.value = false
   message.value = ''
   progressStatus.value = ''
+  progressActionMessage.value = ''
+  progressCanSubmit.value = false
   lastCheckedText.value = ''
 }
 
@@ -521,13 +526,15 @@ function verify() {
     consent.value = false
     crossDevice.value = false
     const data = await request('verify', { code: code.value })
-    if (data.can_submit === true && ['unused', 'inactive', 'needs_info'].includes(data.status) && Number.isInteger(data.version) && data.version >= 1 && data.destroyed !== true) {
+    if (data.can_submit === true && ['unused', 'inactive', 'needs_info', 'needs_action'].includes(data.status) && Number.isInteger(data.version) && data.version >= 1 && data.destroyed !== true) {
       verified.value = data
       stage.value = 'session'
       return
     }
     // Already submitted / processing / completed -> show live progress card instead of throwing an error!
     progressStatus.value = data.status || 'processing'
+    progressActionMessage.value = typeof data.action_message === 'string' ? data.action_message.trim() : ''
+    progressCanSubmit.value = data.can_submit === true
     lastCheckedText.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
     stage.value = 'progress'
     if (!['completed', 'destroyed'].includes(progressStatus.value)) startPolling()
@@ -538,6 +545,8 @@ function checkProgressOnly() {
   return run(async () => {
     const data = await request('progress', { code: code.value })
     progressStatus.value = data.status || 'processing'
+    progressActionMessage.value = typeof data.action_message === 'string' ? data.action_message.trim() : ''
+    progressCanSubmit.value = data.can_submit === true
     lastCheckedText.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
     stage.value = 'progress'
     if (!['completed', 'destroyed'].includes(progressStatus.value)) startPolling()
@@ -550,6 +559,8 @@ async function pollProgress(showBusy: boolean) {
   try {
     const data = await request('progress', { code: code.value })
     progressStatus.value = data.status || progressStatus.value
+    progressActionMessage.value = typeof data.action_message === 'string' ? data.action_message.trim() : ''
+    progressCanSubmit.value = data.can_submit === true
     lastCheckedText.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
     if (['completed', 'destroyed'].includes(progressStatus.value)) stopPolling()
   } catch {

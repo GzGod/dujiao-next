@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dujiao-next/internal/modules/reseller/application"
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
 	"github.com/gin-gonic/gin"
@@ -26,6 +27,7 @@ type telegramNotifyEvents struct {
 }
 
 type telegramNotifyConfig struct {
+	ResellerID  uint                 `json:"reseller_id,omitempty"`
 	Bound       bool                 `json:"bound"`
 	BotUsername string               `json:"bot_username"`
 	TGChatID    string               `json:"tg_chat_id"`
@@ -175,6 +177,48 @@ func SendTelegramText(chatID, text string) error {
 	return nil
 }
 
+func init() {
+	application.OnResellerOrderPaid = func(resellerID uint, orderNo, domain, amount, currency, profit string) {
+		NotifyResellerByID(resellerID, "order_paid", fmt.Sprintf(
+			"🔔 分站新订单已付款\n\n订单号：%s\n分站域名：%s\n实付金额：%s %s\n预计分润：+%s %s\n时间：%s",
+			orderNo, domain, amount, currency, profit, currency, time.Now().Format("2006-01-02 15:04:05"),
+		))
+	}
+}
+
+// NotifyResellerByID 仅向指定分站站长本人绑定的 tg_chat_id 异步发送通知。
+func NotifyResellerByID(resellerID uint, eventKey, text string) {
+	if resellerID == 0 || strings.TrimSpace(text) == "" {
+		return
+	}
+	tgNotifyMu.Lock()
+	loadTGNotifyStoreLocked()
+	var chatID string
+	for _, cfg := range tgNotifyStore {
+		if cfg == nil || cfg.ResellerID != resellerID || !cfg.Bound || !cfg.Enabled || cfg.TGChatID == "" {
+			continue
+		}
+		if eventKey == "order_paid" && !cfg.Events.OrderPaid {
+			continue
+		}
+		if eventKey == "delivery_result" && !cfg.Events.DeliveryResult {
+			continue
+		}
+		if eventKey == "redemption_update" && !cfg.Events.RedemptionUpdate {
+			continue
+		}
+		if eventKey == "withdraw_update" && !cfg.Events.WithdrawUpdate {
+			continue
+		}
+		chatID = cfg.TGChatID
+		break
+	}
+	tgNotifyMu.Unlock()
+	if chatID != "" {
+		go func() { _ = SendTelegramText(chatID, text) }()
+	}
+}
+
 func (h *UserHandler) requireActiveReseller(c *gin.Context) (uint, bool) {
 	userID, ok := ginutil.GetUserID(c)
 	if !ok {
@@ -189,6 +233,13 @@ func (h *UserHandler) requireActiveReseller(c *gin.Context) (uint, bool) {
 		response.Error(c, response.CodeForbidden, "仅已开通的分站站长可使用 Telegram 通知功能")
 		return 0, false
 	}
+	tgNotifyMu.Lock()
+	loadTGNotifyStoreLocked()
+	if cfg, exists := tgNotifyStore[userID]; exists && cfg.ResellerID != profile.ID {
+		cfg.ResellerID = profile.ID
+		saveTGNotifyStoreLocked()
+	}
+	tgNotifyMu.Unlock()
 	return userID, true
 }
 

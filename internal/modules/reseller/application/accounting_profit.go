@@ -19,6 +19,9 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+// OnResellerOrderPaid 由传输层注册，用于在分站订单利润入账后异步推送专属站长通知。
+var OnResellerOrderPaid func(resellerID uint, orderNo, domain, amount, currency, profit string)
+
 // AccountingLedgerService 分销利润入账、退款扣减与到期确认用例。
 type AccountingLedgerService struct {
 	store       resellercontract.AccountingLedgerStore
@@ -102,7 +105,13 @@ func (s *AccountingLedgerService) PostOrderProfit(store resellercontract.Account
 	if !created {
 		return nil
 	}
-	return RefreshBalanceAccount(store, snapshot.ResellerID, entry.Currency, now)
+	if err := RefreshBalanceAccount(store, snapshot.ResellerID, entry.Currency, now); err != nil {
+		return err
+	}
+	if OnResellerOrderPaid != nil {
+		OnResellerOrderPaid(snapshot.ResellerID, order.OrderNo, snapshot.Domain, order.TotalAmount.String(), entry.Currency, profit.String())
+	}
+	return nil
 }
 
 // PostOrderProfitForOrder 在订单状态流转事务中入账分销利润。
