@@ -7,6 +7,7 @@ import (
 	contract "github.com/dujiao-next/internal/modules/fulfillment/contract"
 	domain "github.com/dujiao-next/internal/modules/order/domain"
 	reseller "github.com/dujiao-next/internal/modules/reseller/contract"
+	reselleruserhttp "github.com/dujiao-next/internal/modules/reseller/transport/http/user"
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
 	"github.com/gin-gonic/gin"
@@ -191,6 +192,18 @@ func (h *TelegramDeliveryHandler) Webhook(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 25*time.Second)
 	defer cancel()
+	if trimmed := strings.TrimSpace(m.Text); strings.HasPrefix(trimmed, "/start bind_") {
+		token := strings.TrimSpace(strings.TrimPrefix(trimmed, "/start "))
+		if reselleruserhttp.CompleteTelegramBind(token, chat, from.Username) {
+			if h.Service != nil && h.Service.Sender != nil {
+				_ = h.Service.Sender.SendMessage(ctx, chat, "✅ 分站 Telegram 实时通知绑定成功！\n\n请返回分站后台刷新状态，后续新订单、发卡、核销与提现动态将实时推送至此。")
+			}
+		} else if h.Service != nil && h.Service.Sender != nil {
+			_ = h.Service.Sender.SendMessage(ctx, chat, "⚠️ 绑定口令无效或已过期，请返回分站后台重新点击「一键打开 TG 绑定」。")
+		}
+		c.Status(http.StatusOK)
+		return
+	}
 	if chat == h.Service.AdminChatID && h.Service.AdminEnabled() {
 		if update.Callback != nil {
 			if ack, ok := h.Service.Sender.(contract.TelegramCallbackAcknowledger); ok {

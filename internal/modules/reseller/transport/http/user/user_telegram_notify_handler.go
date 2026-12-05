@@ -1,11 +1,17 @@
 package userhttp
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
@@ -28,21 +34,67 @@ type telegramNotifyConfig struct {
 	Events      telegramNotifyEvents `json:"events"`
 }
 
+type pendingBindToken struct {
+	UserID    uint
+	ExpiresAt time.Time
+}
+
 var (
-	tgNotifyMu    sync.RWMutex
-	tgNotifyStore = map[uint]*telegramNotifyConfig{}
+	tgNotifyMu     sync.RWMutex
+	tgNotifyLoaded bool
+	tgNotifyStore  = map[uint]*telegramNotifyConfig{}
+	tgBindTokens   = map[string]pendingBindToken{}
 )
 
-func defaultBotUsername() string {
-	if v := strings.TrimSpace(os.Getenv("RESELLER_NOTIFY_BOT_USERNAME")); v != "" {
-		return strings.TrimPrefix(v, "@")
+func tgNotifyStorePath() string {
+	if p := strings.TrimSpace(os.Getenv("RESELLER_TG_NOTIFY_STORE")); p != "" {
+		return p
 	}
-	return "xuegaoai_notify_bot"
+	return "/var/lib/aishop-live/reseller-tg-notify.json"
+}
+
+func loadTGNotifyStoreLocked() {
+	if tgNotifyLoaded {
+		return
+	}
+	tgNotifyLoaded = true
+	raw, err := os.ReadFile(tgNotifyStorePath())
+	if err != nil || len(raw) == 0 {
+		return
+	}
+	_ = json.Unmarshal(raw, &tgNotifyStore)
+}
+
+func saveTGNotifyStoreLocked() {
+	p := tgNotifyStorePath()
+	_ = os.MkdirAll(filepath.Dir(p), 0o755)
+	if raw, err := json.MarshalIndent(tgNotifyStore, "", "  "); err == nil {
+		_ = os.WriteFile(p, raw, 0o600)
+	}
+}
+
+func defaultBotUsername() string {
+	for _, key := range []string{"RESELLER_NOTIFY_BOT_USERNAME", "DELIVERY_TELEGRAM_BOT_USERNAME"} {
+		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+			return strings.TrimPrefix(v, "@")
+		}
+	}
+	return "xuegaoaibot"
+}
+
+func defaultBotToken() string {
+	for _, key := range []string{"RESELLER_NOTIFY_BOT_TOKEN", "DELIVERY_TELEGRAM_BOT_TOKEN"} {
+		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func getOrInitTGNotify(userID uint) *telegramNotifyConfig {
 	tgNotifyMu.Lock()
 	defer tgNotifyMu.Unlock()
+	loadTGNotifyStoreLocked()
 	cfg, ok := tgNotifyStore[userID]
 	if !ok {
 		cfg = &telegramNotifyConfig{
@@ -57,9 +109,70 @@ func getOrInitTGNotify(userID uint) *telegramNotifyConfig {
 			},
 		}
 		tgNotifyStore[userID] = cfg
+	} else {
+		cfg.BotUsername = defaultBotUsername()
 	}
 	copyCfg := *cfg
 	return &copyCfg
+}
+
+// CompleteTelegramBind 供现有 Telegram Bot Webhook 在收到 /start bind_xxx 时调用完成绑定。
+func CompleteTelegramBind(token, chatID, username string) bool {
+	token = strings.TrimSpace(token)
+	chatID = strings.TrimSpace(chatID)
+	username = strings.TrimPrefix(strings.TrimSpace(username), "@")
+	if token == "" || chatID == "" {
+		return false
+	}
+	tgNotifyMu.Lock()
+	defer tgNotifyMu.Unlock()
+	loadTGNotifyStoreLocked()
+	entry, ok := tgBindTokens[token]
+	if !ok || time.Now().After(entry.ExpiresAt) {
+		delete(tgBindTokens, token)
+		return false
+	}
+	delete(tgBindTokens, token)
+	cfg, exists := tgNotifyStore[entry.UserID]
+	if !exists {
+		cfg = &telegramNotifyConfig{
+			Enabled: true,
+			Events: telegramNotifyEvents{
+				OrderPaid:        true,
+				DeliveryResult:   true,
+				RedemptionUpdate: true,
+				WithdrawUpdate:   true,
+			},
+		}
+		tgNotifyStore[entry.UserID] = cfg
+	}
+	cfg.Bound = true
+	cfg.BotUsername = defaultBotUsername()
+	cfg.TGChatID = chatID
+	cfg.TGUsername = username
+	saveTGNotifyStoreLocked()
+	return true
+}
+
+func sendTelegramText(chatID, text string) error {
+	token := defaultBotToken()
+	if token == "" {
+		return fmt.Errorf("telegram bot token not configured")
+	}
+	payload, _ := json.Marshal(map[string]string{
+		"chat_id": chatID,
+		"text":    text,
+	})
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Post("https://api.telegram.org/bot"+token+"/sendMessage", "application/json", bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("telegram api status %d", resp.StatusCode)
+	}
+	return nil
 }
 
 // GetTelegramNotify 获取分站站长 TG 通知配置
@@ -94,6 +207,7 @@ func (h *UserHandler) UpdateTelegramNotify(c *gin.Context) {
 	if req.Events != nil {
 		cfg.Events = *req.Events
 	}
+	saveTGNotifyStoreLocked()
 	out := *cfg
 	tgNotifyMu.Unlock()
 	response.Success(c, &out)
@@ -101,12 +215,16 @@ func (h *UserHandler) UpdateTelegramNotify(c *gin.Context) {
 
 // CreateTelegramBindToken 生成一次性 TG 绑定口令与深链
 func (h *UserHandler) CreateTelegramBindToken(c *gin.Context) {
-	if _, ok := ginutil.GetUserID(c); !ok {
+	userID, ok := ginutil.GetUserID(c)
+	if !ok {
 		return
 	}
 	buf := make([]byte, 8)
 	_, _ = rand.Read(buf)
 	token := "bind_" + hex.EncodeToString(buf)
+	tgNotifyMu.Lock()
+	tgBindTokens[token] = pendingBindToken{UserID: userID, ExpiresAt: time.Now().Add(15 * time.Minute)}
+	tgNotifyMu.Unlock()
 	botUsername := defaultBotUsername()
 	response.Success(c, gin.H{
 		"token":        token,
@@ -127,14 +245,26 @@ func (h *UserHandler) UnbindTelegramNotify(c *gin.Context) {
 	cfg.Bound = false
 	cfg.TGChatID = ""
 	cfg.TGUsername = ""
+	saveTGNotifyStoreLocked()
 	out := *cfg
 	tgNotifyMu.Unlock()
 	response.Success(c, &out)
 }
 
-// SendTelegramNotifyTest 发送测试推送
+// SendTelegramNotifyTest 发送真实测试推送
 func (h *UserHandler) SendTelegramNotifyTest(c *gin.Context) {
-	if _, ok := ginutil.GetUserID(c); !ok {
+	userID, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	cfg := getOrInitTGNotify(userID)
+	if !cfg.Bound || cfg.TGChatID == "" {
+		response.Error(c, response.CodeBadRequest, "请先绑定 Telegram 账号")
+		return
+	}
+	msg := "🔔 雪糕 AI 分站通知测试\n\n您的分站 Telegram 实时通知已连通，后续订单、发卡、核销与提现动态将第一时间推送至此。"
+	if err := sendTelegramText(cfg.TGChatID, msg); err != nil {
+		response.Error(c, response.CodeInternalError, "测试消息发送失败："+err.Error())
 		return
 	}
 	response.Success(c, gin.H{"sent": true})
