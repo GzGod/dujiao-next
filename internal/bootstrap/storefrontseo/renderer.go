@@ -38,12 +38,9 @@ func obj(v interface{}) object {
 }
 func link(path, label string) string { return `<a href="` + esc(path) + `">` + esc(label) + `</a>` }
 
-// MainSiteOnly leaves the SPA mount empty for reseller storefronts.
+// MainSiteOnly now enables full SSR SEO projection for both main site and active reseller storefronts.
 func MainSiteOnly(render web.PageRenderer) web.PageRenderer {
 	return func(c *gin.Context) (*web.Page, error) {
-		if !reseller.TenantOrMain(c.Request.Context()).IsMain {
-			return nil, nil
-		}
 		return render(c)
 	}
 }
@@ -97,7 +94,11 @@ func New(config, products, product, post gin.HandlerFunc, sources ...gin.Handler
 		if base == "" {
 			return nil, nil
 		} // Never construct canonical URLs from untrusted Host headers.
-		page := &web.Page{Language: lang, Canonical: base + path, Title: name, Description: plain(seo["description"])}
+		desc := plain(seo["description"])
+		if desc == "" && name != "" {
+			desc = name + " — 正版 AI 会员自动充值与自助核销平台，极速到账、安全稳定。"
+		}
+		page := &web.Page{Language: lang, Canonical: base + path, Title: name, Description: desc}
 		content := ""
 		if buyingHelp {
 			// These guides describe this shop's services, never a reseller's promises.

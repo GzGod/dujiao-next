@@ -91,7 +91,7 @@ func serveUserIndex(c *gin.Context, index []byte, renderer PageRenderer) {
 }
 
 func privatePage(path string) bool {
-	for _, prefix := range []string{"/me", "/auth", "/guest", "/orders", "/recharge-orders", "/cart", "/checkout", "/pay"} {
+	for _, prefix := range []string{"/me", "/auth", "/guest", "/orders", "/recharge-orders", "/cart", "/checkout", "/pay", "/reseller"} {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {
 			return true
 		}
