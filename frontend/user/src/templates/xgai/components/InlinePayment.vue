@@ -9,7 +9,7 @@
     <Transition v-if="!embeddedCashier || paid || expired" name="qr-reveal" appear mode="out-in">
       <div v-if="paid && deliveryUnderReview" class="inline-pay__result" key="review"><Clock3 /><DeliveryReviewNotice :order-no="result.order_no" /></div>
       <div v-else-if="paid && isSms" class="inline-pay__result inline-pay__result--sms" key="paid-sms"><HeroSmsCard :order="smsOrder" compact /></div>
-      <div v-else-if="paid" class="inline-pay__result" key="paid"><CheckCircle2 /><p>{{ t(isIp ? 'payment.ipDeliveryHint' : isClaude ? 'payment.claudeBotHint' : isGpt ? (deliveryCode ? 'payment.gptRedeemHint' : 'payment.gptDeliveryPending') : 'payment.inlineSuccessHint') }}</p><template v-if="isGpt && deliveryCode"><code class="inline-pay__code">{{ deliveryCode }}</code><button type="button" class="x-btn x-btn--ghost" @click="copyCode">{{ t(codeCopied ? 'payment.gptCodeCopied' : 'payment.gptCopyCode') }}</button></template><a v-if="isGpt" :href="appStore.redemptionUrl()" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('payment.gptRedeemOpen') }} →</a><a v-if="isIp" href="https://t.me/xuegaozhanshen" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('floatingSupport.title') }} →</a><a v-if="isClaude && botUrl" :href="botUrl" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('payment.claudeBotOpen') }} →</a><button v-else-if="isClaude" type="button" class="x-btn x-btn--primary" :disabled="botLoading" @click="loadBot">{{ t(botLoading ? 'common.loading' : 'payment.claudeBotRetry') }}</button></div>
+      <div v-else-if="paid" class="inline-pay__result" key="paid"><CheckCircle2 /><p>{{ t(isIp ? 'payment.ipDeliveryHint' : isClaude ? 'payment.claudeBotHint' : isGpt ? (deliveryCode ? 'payment.gptRedeemHint' : 'payment.gptDeliveryPending') : 'payment.inlineSuccessHint') }}</p><template v-if="isGpt && deliveryCode"><code class="inline-pay__code">{{ deliveryCode }}</code><button type="button" class="x-btn x-btn--ghost" @click="copyCode">{{ t(codeCopied ? 'payment.gptCodeCopied' : 'payment.gptCopyCode') }}</button></template><a v-if="isGpt" :href="appStore.redemptionUrl()" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('payment.gptRedeemOpen') }} →</a><a v-if="isIp && ipSupportUrl" :href="ipSupportUrl" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('floatingSupport.title') }} →</a><a v-if="isClaude && botUrl" :href="botUrl" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('payment.claudeBotOpen') }} →</a><button v-else-if="isClaude" type="button" class="x-btn x-btn--primary" :disabled="botLoading" @click="loadBot">{{ t(botLoading ? 'common.loading' : 'payment.claudeBotRetry') }}</button></div>
       <div v-else-if="waitingForExpiry" class="inline-pay__result" key="qr-review"><Clock3 /><p>{{ t(gestureCount >= 3 ? 'payment.qrIssuePaused' : 'payment.qrIssueWaiting') }}</p></div>
       <div v-else-if="expired" class="inline-pay__result" key="expired"><Clock3 /><p>{{ t('payment.orderExpired') }}</p></div>
       <div v-else-if="isRedirect && payUrl" class="inline-pay__result" key="redirect"><ExternalLink /><p>{{ t('payment.redirectTip') }}</p><a :href="payUrl" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('payment.inlineOpenCashier') }} →</a></div>
@@ -49,6 +49,12 @@ const emit = defineEmits<{ back: []; ready: [] }>()
 const { t } = useI18n()
 const { formatPrice } = useLocalized()
 const appStore = useAppStore()
+const ipSupportUrl = computed(() => {
+  const c = appStore.config?.contact as { telegram?: string; support_url?: string } | undefined
+  const raw = String(c?.telegram || c?.support_url || '').trim()
+  if (raw) return raw
+  return appStore.isResellerTenant ? '' : 'https://t.me/xuegaozhanshen'
+})
 const { theme } = useTheme()
 const payment = ref<any>(props.result.payment || props.result)
 const gestureCount = ref(0)

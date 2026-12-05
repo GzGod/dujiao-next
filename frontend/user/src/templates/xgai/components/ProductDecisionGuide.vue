@@ -10,13 +10,20 @@
         <a href="/guides/redeem">{{ labels.guide }} ↗</a>
         <a :href="appStore.redemptionUrl()" target="_blank" rel="noopener noreferrer">{{ labels.redeem }} ↗</a>
       </template>
-      <a href="https://t.me/xuegaozhanshen" target="_blank" rel="noopener noreferrer">{{ labels.support }} ↗</a>
+      <a v-if="supportUrl" :href="supportUrl" target="_blank" rel="noopener noreferrer">{{ labels.support }} ↗</a>
     </nav>
   </section>
 </template>
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useAppStore } from '../../../stores/app'
 const appStore = useAppStore()
+const supportUrl = computed(() => {
+  const c = appStore.config?.contact as { telegram?: string; support_url?: string } | undefined
+  const raw = String(c?.telegram || c?.support_url || '').trim()
+  if (raw) return raw
+  return appStore.isResellerTenant ? '' : 'https://t.me/xuegaozhanshen'
+})
 import type { ProductGuide } from '../../../utils/productGuide'
 defineProps<{ guide: ProductGuide; labels: Record<string, string> }>()
 </script>

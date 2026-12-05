@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isPaid" class="my-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+  <div v-if="isPaid && (deliveryURL || url)" class="my-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
     <span class="text-sm text-foreground">{{ t(deliveryURL ? 'paidSupport.botPrompt' : isClaude ? 'paidSupport.claudePrompt' : 'paidSupport.prompt') }}</span>
     <a :href="deliveryURL || url" target="_blank" rel="noopener noreferrer" class="font-semibold text-primary underline">{{ t(deliveryURL ? 'paidSupport.botClaim' : 'paidSupport.contact') }}</a>
   </div>
@@ -19,11 +19,18 @@ import { useRoute } from 'vue-router'
 import { userApi } from '@/api/client'
 import { loadGuestOrderAuth } from '@/utils/guestOrderAuth'
 import { hasClaudeItems, type SupportOrder } from '@/utils/claudeOrder'
+import { useAppStore } from '@/stores/app'
 import { useI18n } from 'vue-i18n'
 import { DialogRoot,DialogPortal,DialogOverlay,DialogContent,DialogTitle,DialogDescription,DialogClose } from 'reka-ui'
 const props=defineProps<{order:SupportOrder|null|undefined}>()
 const {t}=useI18n()
-const url='https://t.me/xuegaozhanshen'
+const appStore=useAppStore()
+const url=computed(()=>{
+ const c=appStore.config?.contact as {telegram?:string;support_url?:string}|undefined
+ const raw=String(c?.telegram||c?.support_url||'').trim()
+ if(raw)return raw
+ return appStore.isResellerTenant?'':'https://t.me/xuegaozhanshen'
+})
 const route=useRoute()
 const deliveryURL=ref('')
 let deliverySeq=0
@@ -50,8 +57,8 @@ const isClaude=computed(()=>hasClaudeItems(props.order))
 const open=ref(false)
 const seen=new Set<string>()
 const isPaid=computed(()=>Boolean(props.order?.paid_at)&&['paid','fulfilling','delivered','completed'].includes(props.order?.status||''))
-watch(()=>[isPaid.value,props.order?.order_no,isClaude.value] as const,([paid,no])=>{
-  if(!paid||!no){open.value=false;return}
+watch(()=>[isPaid.value,props.order?.order_no,isClaude.value,url.value,deliveryURL.value] as const,([paid,no])=>{
+  if(!paid||!no||(!deliveryURL.value&&!url.value)){open.value=false;return}
   const key=`xgai-paid-support:${isClaude.value ? 'claude:' : ''}${no}`
   if(seen.has(key))return
   seen.add(key)
