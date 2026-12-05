@@ -154,7 +154,7 @@ func CompleteTelegramBind(token, chatID, username string) bool {
 	return true
 }
 
-func sendTelegramText(chatID, text string) error {
+func SendTelegramText(chatID, text string) error {
 	token := defaultBotToken()
 	if token == "" {
 		return fmt.Errorf("telegram bot token not configured")
@@ -263,7 +263,7 @@ func (h *UserHandler) SendTelegramNotifyTest(c *gin.Context) {
 		return
 	}
 	msg := "🔔 雪糕 AI 分站通知测试\n\n您的分站 Telegram 实时通知已连通，后续订单、发卡、核销与提现动态将第一时间推送至此。"
-	if err := sendTelegramText(cfg.TGChatID, msg); err != nil {
+	if err := SendTelegramText(cfg.TGChatID, msg); err != nil {
 		response.Error(c, response.CodeBadRequest, "测试消息发送失败："+err.Error())
 		return
 	}

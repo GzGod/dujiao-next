@@ -195,11 +195,9 @@ func (h *TelegramDeliveryHandler) Webhook(c *gin.Context) {
 	if trimmed := strings.TrimSpace(m.Text); strings.HasPrefix(trimmed, "/start bind_") {
 		token := strings.TrimSpace(strings.TrimPrefix(trimmed, "/start "))
 		if reselleruserhttp.CompleteTelegramBind(token, chat, from.Username) {
-			if h.Service != nil && h.Service.Sender != nil {
-				_ = h.Service.Sender.SendMessage(ctx, chat, "✅ 分站 Telegram 实时通知绑定成功！\n\n请返回分站后台刷新状态，后续新订单、发卡、核销与提现动态将实时推送至此。")
-			}
-		} else if h.Service != nil && h.Service.Sender != nil {
-			_ = h.Service.Sender.SendMessage(ctx, chat, "⚠️ 绑定口令无效或已过期，请返回分站后台重新点击「一键打开 TG 绑定」。")
+			_ = reselleruserhttp.SendTelegramText(chat, "✅ 分站 Telegram 实时通知绑定成功！\n\n请返回分站后台刷新状态，后续新订单、发卡、核销与提现动态将实时推送至此。")
+		} else {
+			_ = reselleruserhttp.SendTelegramText(chat, "⚠️ 绑定口令无效或已过期，请返回分站后台重新点击「一键打开 TG 绑定」。")
 		}
 		c.Status(http.StatusOK)
 		return
