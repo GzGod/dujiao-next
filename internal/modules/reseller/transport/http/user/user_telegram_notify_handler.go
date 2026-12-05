@@ -264,7 +264,7 @@ func (h *UserHandler) SendTelegramNotifyTest(c *gin.Context) {
 	}
 	msg := "🔔 雪糕 AI 分站通知测试\n\n您的分站 Telegram 实时通知已连通，后续订单、发卡、核销与提现动态将第一时间推送至此。"
 	if err := sendTelegramText(cfg.TGChatID, msg); err != nil {
-		response.Error(c, response.CodeInternalError, "测试消息发送失败："+err.Error())
+		response.Error(c, response.CodeBadRequest, "测试消息发送失败："+err.Error())
 		return
 	}
 	response.Success(c, gin.H{"sent": true})
