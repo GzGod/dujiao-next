@@ -175,9 +175,26 @@ func SendTelegramText(chatID, text string) error {
 	return nil
 }
 
+func (h *UserHandler) requireActiveReseller(c *gin.Context) (uint, bool) {
+	userID, ok := ginutil.GetUserID(c)
+	if !ok {
+		return 0, false
+	}
+	if h.management == nil {
+		response.Error(c, response.CodeForbidden, "仅已开通的分站站长可使用 Telegram 通知功能")
+		return 0, false
+	}
+	profile, _, _, err := h.management.GetUserManagementSnapshot(userID)
+	if err != nil || profile == nil || profile.Status != "active" {
+		response.Error(c, response.CodeForbidden, "仅已开通的分站站长可使用 Telegram 通知功能")
+		return 0, false
+	}
+	return userID, true
+}
+
 // GetTelegramNotify 获取分站站长 TG 通知配置
 func (h *UserHandler) GetTelegramNotify(c *gin.Context) {
-	userID, ok := ginutil.GetUserID(c)
+	userID, ok := h.requireActiveReseller(c)
 	if !ok {
 		return
 	}
@@ -186,7 +203,7 @@ func (h *UserHandler) GetTelegramNotify(c *gin.Context) {
 
 // UpdateTelegramNotify 保存分站站长 TG 通知事件开关
 func (h *UserHandler) UpdateTelegramNotify(c *gin.Context) {
-	userID, ok := ginutil.GetUserID(c)
+	userID, ok := h.requireActiveReseller(c)
 	if !ok {
 		return
 	}
@@ -215,7 +232,7 @@ func (h *UserHandler) UpdateTelegramNotify(c *gin.Context) {
 
 // CreateTelegramBindToken 生成一次性 TG 绑定口令与深链
 func (h *UserHandler) CreateTelegramBindToken(c *gin.Context) {
-	userID, ok := ginutil.GetUserID(c)
+	userID, ok := h.requireActiveReseller(c)
 	if !ok {
 		return
 	}
@@ -235,7 +252,7 @@ func (h *UserHandler) CreateTelegramBindToken(c *gin.Context) {
 
 // UnbindTelegramNotify 解除分站站长 TG 绑定
 func (h *UserHandler) UnbindTelegramNotify(c *gin.Context) {
-	userID, ok := ginutil.GetUserID(c)
+	userID, ok := h.requireActiveReseller(c)
 	if !ok {
 		return
 	}
@@ -253,7 +270,7 @@ func (h *UserHandler) UnbindTelegramNotify(c *gin.Context) {
 
 // SendTelegramNotifyTest 发送真实测试推送
 func (h *UserHandler) SendTelegramNotifyTest(c *gin.Context) {
-	userID, ok := ginutil.GetUserID(c)
+	userID, ok := h.requireActiveReseller(c)
 	if !ok {
 		return
 	}
