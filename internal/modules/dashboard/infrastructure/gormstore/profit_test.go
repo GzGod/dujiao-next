@@ -693,17 +693,33 @@ func TestCreditBillProfitAcrossRefundAndCancellation(t *testing.T) {
 		t.Helper()
 		start := day.AddDate(0, 0, offset)
 		got, err := repo.GetProfitOverview(start, start.AddDate(0, 0, 1))
-		if err != nil || got.TotalRevenue != revenue || got.TotalCost != cost || got.RefundedCost != 0 {
+		if err != nil || got.TotalRevenue != revenue || got.TotalCost-got.RefundedCost != cost {
 			t.Fatalf("day %d got %+v err %v", offset, got, err)
 		}
 	}
 	check(0, 650, 500)
-	check(1, -650, 0)
+	check(1, -650, -500)
 	if err := db.Exec("UPDATE procurement_orders SET status='canceled',bill_cleared_at=?,updated_at=? WHERE local_order_id=?", day.AddDate(0, 0, 2), day.AddDate(0, 0, 3), order.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	check(0, 650, 500)
-	check(1, -650, 0)
-	check(2, 0, -500)
+	check(1, -650, -500)
+	check(2, 0, 0)
 	check(3, 0, 0)
+	// Partial refund before clearance, balance refunded after clearance.
+	if err := db.Exec("UPDATE order_refund_records SET amount=325 WHERE order_id=?", order.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(1, -325, -250)
+	check(2, 0, -250)
+	if err := db.Create(&orderdomain.OrderRefundRecord{OrderID: order.ID, Type: constants.OrderRefundTypeManual, Amount: money.FromDecimal(decimal.NewFromInt(325)), Currency: "CNY", CreatedAt: day.AddDate(0, 0, 3)}).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(3, -325, 0)
+	if err := db.Exec("UPDATE procurement_orders SET bill_cleared_at=? WHERE local_order_id=?", day.AddDate(0, 0, 1), order.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(1, -325, -500)
+	check(2, 0, 0)
+
 }

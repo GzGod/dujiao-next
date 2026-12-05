@@ -32,107 +32,29 @@ type refundAdjustmentRow struct {
 	PaymentFeeRefunded float64
 }
 
-type refundAggregateRow struct {
-	Day                string
-	OrderID            uint
-	RefundAmount       float64 `gorm:"column:refund_amount"`
-	PaymentFeeRefunded float64 `gorm:"column:payment_fee_refunded"`
-}
+// A bill already cleared before a customer refund has no remaining cost on that
+// portion. Ties are assigned to the refund first, then the remaining clearance.
+const billClearTime = "COALESCE(bill.bill_cleared_at, bill.updated_at)"
 
-// getRefundAdjustments 按退款发生日计算退款金额与同比例冲回的成本。
-// 父订单本身没有订单项，因此其成本基数包含自身及直接子订单的订单项成本。
 func (r *Store) getRefundAdjustments(startAt, endAt time.Time) ([]refundAdjustmentRow, error) {
-	refundDayExpr := dateGroupExpr(r.db, "order_refund_records.created_at", startAt.Location(), startAt)
-	refundRows := make([]refundAggregateRow, 0)
-	timeWhere, timeArgs := timeRangeQuery(r.db, "order_refund_records.created_at", startAt, endAt)
-	if err := r.db.Model(&orderdomain.OrderRefundRecord{}).
-		Select(fmt.Sprintf(`
-			%s as day,
-			order_refund_records.order_id as order_id,
-			COALESCE(SUM(order_refund_records.amount), 0) as refund_amount,
-			COALESCE(SUM(order_refund_records.payment_fee_refunded_amount), 0) as payment_fee_refunded
-		`, refundDayExpr)).
-		Where("order_refund_records.deleted_at IS NULL AND "+timeWhere, timeArgs...).
-		Group(fmt.Sprintf("%s, order_refund_records.order_id", refundDayExpr)).
-		Scan(&refundRows).Error; err != nil {
-		return nil, err
-	}
-	if len(refundRows) == 0 {
-		return []refundAdjustmentRow{}, nil
-	}
-
-	orderIDs := make([]uint, 0, len(refundRows))
-	seenOrderIDs := make(map[uint]struct{}, len(refundRows))
-	for _, row := range refundRows {
-		if row.OrderID == 0 {
-			continue
-		}
-		if _, exists := seenOrderIDs[row.OrderID]; exists {
-			continue
-		}
-		seenOrderIDs[row.OrderID] = struct{}{}
-		orderIDs = append(orderIDs, row.OrderID)
-	}
-
-	type refundOrderRow struct {
-		ID          uint
-		TotalAmount float64 `gorm:"column:total_amount"`
-	}
-	orderRows := make([]refundOrderRow, 0, len(orderIDs))
-	if err := r.db.Model(&orderdomain.Order{}).
-		Select("id, total_amount").
-		Where("deleted_at IS NULL AND id IN ?", orderIDs).
-		Scan(&orderRows).Error; err != nil {
-		return nil, err
-	}
-	orderTotalByID := make(map[uint]float64, len(orderRows))
-	for _, row := range orderRows {
-		orderTotalByID[row.ID] = row.TotalAmount
-	}
-
-	type orderCostRow struct {
-		OrderID   uint
-		ParentID  *uint
-		TotalCost float64 `gorm:"column:total_cost"`
-	}
-	costRows := make([]orderCostRow, 0)
-	if err := r.db.Model(&orderdomain.OrderItem{}).
-		Select(`
-			orders.id as order_id,
-			orders.parent_id as parent_id,
-			COALESCE(SUM(order_items.cost_price * order_items.quantity), 0) as total_cost
-		`).
-		Joins("JOIN orders ON orders.id = order_items.order_id").
-		Where("order_items.deleted_at IS NULL AND orders.deleted_at IS NULL AND (orders.id IN ? OR orders.parent_id IN ?)", orderIDs, orderIDs).
-		Where("NOT EXISTS (SELECT 1 FROM (" + creditBills + ") bill WHERE bill.local_order_id = orders.id AND bill.upstream_currency = orders.currency)").
-		Group("orders.id, orders.parent_id").
-		Scan(&costRows).Error; err != nil {
-		return nil, err
-	}
-	directCostByOrderID := make(map[uint]float64, len(costRows))
-	childCostByParentID := make(map[uint]float64, len(costRows))
-	for _, row := range costRows {
-		directCostByOrderID[row.OrderID] += row.TotalCost
-		if row.ParentID != nil {
-			childCostByParentID[*row.ParentID] += row.TotalCost
-		}
-	}
-
-	adjustments := make([]refundAdjustmentRow, 0, len(refundRows))
-	for _, row := range refundRows {
-		adjustment := refundAdjustmentRow{
-			Day:                row.Day,
-			RefundAmount:       row.RefundAmount,
-			PaymentFeeRefunded: row.PaymentFeeRefunded,
-		}
-		orderTotal := orderTotalByID[row.OrderID]
-		if orderTotal > 0 && row.RefundAmount > 0 {
-			costBasis := directCostByOrderID[row.OrderID] + childCostByParentID[row.OrderID]
-			adjustment.RefundedCost = costBasis * row.RefundAmount / orderTotal
-		}
-		adjustments = append(adjustments, adjustment)
-	}
-	return adjustments, nil
+	day := dateGroupExpr(r.db, "refund.created_at", startAt.Location(), startAt)
+	where, args := timeRangeQuery(r.db, "refund.created_at", startAt, endAt)
+	// Group item snapshots per leaf before considering bills or reseller margin.
+	leafCosts := `SELECT o.id,o.parent_id,o.currency,o.reseller_profit_amount,
+ SUM(i.cost_price*i.quantity) AS snapshot_cost
+ FROM orders o JOIN order_items i ON i.order_id=o.id AND i.deleted_at IS NULL
+ WHERE o.deleted_at IS NULL GROUP BY o.id,o.parent_id,o.currency,o.reseller_profit_amount`
+	remaining := `COALESCE((SELECT SUM(CASE WHEN bill.status IN ('canceled','refunded') AND ` + billClearTime + ` < refund.created_at
+ THEN 0 ELSE bill.upstream_amount END) FROM (` + creditBills + `) bill
+ WHERE bill.local_order_id=leaf.id AND bill.upstream_currency=leaf.currency),leaf.snapshot_cost) + leaf.reseller_profit_amount`
+	var rows []refundAdjustmentRow
+	err := r.db.Table("order_refund_records refund").Joins("JOIN orders original ON original.id=refund.order_id").
+		Select(day+` AS day, refund.amount * (1.0 - COALESCE(1.0 * original.invoice_fee_amount / NULLIF(original.total_amount,0),0)) AS refund_amount,
+ refund.payment_fee_refunded_amount AS payment_fee_refunded,
+ COALESCE(1.0 * refund.amount / NULLIF(original.total_amount,0) *
+ (SELECT SUM(`+remaining+`) FROM (`+leafCosts+`) leaf WHERE leaf.id=original.id OR leaf.parent_id=original.id),0) AS refunded_cost`).
+		Where("refund.deleted_at IS NULL AND "+where, args...).Scan(&rows).Error
+	return rows, err
 }
 
 // GetProfitOverview 获取利润总览统计
@@ -203,13 +125,17 @@ func (r *Store) GetProfitTrends(startAt, endAt time.Time) ([]dashboard.ProfitTre
 	for _, row := range rows {
 		byDay[row.Day] = row
 	}
-	// A customer refund alone does not clear the supplier liability.
-	clearedAt := "COALESCE(bill.bill_cleared_at, bill.updated_at)"
+	// A supplier clearance only reverses the share not already reversed by customer refunds.
+	clearedAt := billClearTime
 	clearedDay := dateGroupExpr(r.db, clearedAt, startAt.Location(), startAt)
 	clearedWhere, clearedArgs := timeRangeQuery(r.db, clearedAt, startAt, endAt)
 	var cleared []dashboard.ProfitTrendRow
+	refundedShare := `COALESCE((SELECT SUM(1.0 * refund.amount / NULLIF(original.total_amount,0))
+ FROM order_refund_records refund JOIN orders original ON original.id=refund.order_id
+ WHERE refund.deleted_at IS NULL AND (original.id=orders.id OR original.id=orders.parent_id)
+ AND refund.created_at <= ` + billClearTime + `),0)`
 	if err := r.db.Table("("+creditBills+") bill").
-		Select(clearedDay+" AS day, SUM(bill.upstream_amount) AS cost").
+		Select(clearedDay+" AS day, SUM(bill.upstream_amount * (1 - CASE WHEN "+refundedShare+" > 1 THEN 1 ELSE "+refundedShare+" END)) AS cost").
 		Joins("JOIN orders ON orders.id = bill.local_order_id AND orders.currency = bill.upstream_currency").
 		Where("orders.deleted_at IS NULL AND orders.status IN ?", profitOrderStatuses()).
 		Where("EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = orders.id AND i.deleted_at IS NULL)").
