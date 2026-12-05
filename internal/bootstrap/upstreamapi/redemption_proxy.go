@@ -272,8 +272,8 @@ func handleAliasProgress(c *gin.Context, ctx context.Context, app *container.Con
 	}
 	if respStatus == http.StatusOK && json.Unmarshal(data, &peek) == nil && peek.StatusCode != nil && *peek.StatusCode == 0 && peek.Data != nil {
 		st, _ := peek.Data["status"].(string)
-		reason, _ := peek.Data["reason"].(string)
-		if st == "needs_action" && reason != "needs_info" {
+		canSubmit, _ := peek.Data["can_submit"].(bool)
+		if st == "needs_action" && !canSubmit {
 			if _, state := tryInspectReleasedState(ctx, app, alias); state != nil {
 				productName, _ := peek.Data["product_name"].(string)
 				if isReleasedAndResubmittable(state) {
