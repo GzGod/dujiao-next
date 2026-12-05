@@ -155,7 +155,7 @@
           </div>
           <div v-if="index === 2" class="xflow__step-links">
             <a :href="appStore.redemptionUrl()" target="_blank" rel="noopener noreferrer">{{ t('xgai.process.startRedeem') }} ↗</a>
-            <a href="https://t.me/xuegaozhanshen" target="_blank" rel="noopener noreferrer">{{ t('xgai.process.support') }} ↗</a>
+            <a v-if="supportUrl" :href="supportUrl" target="_blank" rel="noopener noreferrer">{{ t('xgai.process.support') }} ↗</a>
           </div>
           <div v-if="index === 3" class="xflow__step-links">
             <a :href="appStore.redemptionUrl('/progress')" target="_blank" rel="noopener noreferrer">{{ t('xgai.process.progress') }} ↗</a>
@@ -170,7 +170,7 @@
         <div class="xflow__actions">
           <a href="/guides/redeem">{{ t('xgai.process.guide') }}</a>
           <RouterLink :to="userAuthStore.isAuthenticated ? '/me/orders' : '/guest/orders'">{{ t('xgai.process.orders') }}</RouterLink>
-          <a href="https://t.me/xuegaozhanshen" target="_blank" rel="noopener noreferrer">{{ t('xgai.process.support') }}</a>
+          <a v-if="supportUrl" :href="supportUrl" target="_blank" rel="noopener noreferrer">{{ t('xgai.process.support') }}</a>
         </div>
       </aside>
     </section>
@@ -236,6 +236,12 @@ const SESSION_URL = 'https://chatgpt.com/api/auth/session'
 const { t } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
+const supportUrl = computed(() => {
+  const c = appStore.config?.contact as { telegram?: string; support_url?: string } | undefined
+  const raw = String(c?.telegram || c?.support_url || '').trim()
+  if (raw) return raw
+  return appStore.isResellerTenant ? '' : 'https://t.me/xuegaozhanshen'
+})
 const resellerAnnouncement = computed(() => appStore.isResellerTenant ? appStore.config?.announcement : undefined)
 const announcementVisible = ref(false)
 const { shouldShow } = useAnnouncement()
