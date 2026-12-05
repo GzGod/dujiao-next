@@ -154,13 +154,18 @@ func tryInspectReleasedState(ctx context.Context, app *container.Container, alia
 }
 
 func isReleasedAndResubmittable(state *procurementcontract.RedemptionState) bool {
-	return state != nil &&
-		state.ReleaseStatus == "released" &&
-		state.ReleaseMode != "refund_only" &&
-		state.Progress != "destroyed" &&
-		state.Financial != "refunded" &&
-		state.ReleaseGeneration >= 1 &&
-		state.RedemptionVersion >= 1
+	if state == nil ||
+		state.Progress == "destroyed" ||
+		state.Financial == "refunded" ||
+		state.ReleaseMode == "refund_only" ||
+		state.ActionRequired == "refund_only" ||
+		state.RedemptionVersion < 1 {
+		return false
+	}
+	return state.ActionRequired == "replace_session" ||
+		state.ActionRequired == "retry_or_refund" ||
+		state.CanRetry ||
+		(state.ReleaseStatus == "released" && state.ReleaseGeneration >= 1)
 }
 
 func handleAliasVerify(c *gin.Context, ctx context.Context, app *container.Container, alias *procurementdomain.RedemptionAlias) {
@@ -280,11 +285,13 @@ func handleAliasProgress(c *gin.Context, ctx context.Context, app *container.Con
 					c.JSON(http.StatusOK, gin.H{
 						"status_code": 0,
 						"data": gin.H{
-							"status":       "needs_action",
-							"reason":       "needs_info",
-							"can_submit":   true,
-							"version":      state.RedemptionVersion,
-							"product_name": productName,
+							"status":          "needs_action",
+							"reason":          "needs_info",
+							"can_submit":      true,
+							"version":         state.RedemptionVersion,
+							"product_name":    productName,
+							"action_required": state.ActionRequired,
+							"action_message":  state.ActionMessage,
 						},
 					})
 					return

@@ -149,6 +149,9 @@ type RedemptionState struct {
 	ReleaseMode       string `json:"release_mode,omitempty"`
 	RedemptionVersion int    `json:"redemption_version,omitempty"`
 	CanRetry          bool   `json:"can_retry,omitempty"`
+	ActionRequired    string `json:"action_required,omitempty"`
+	ActionMessage     string `json:"action_message,omitempty"`
+	FailureReason     string `json:"failure_reason,omitempty"`
 
 	ReleaseStatus string           `json:"release_status,omitempty"`
 	Pause         *RedemptionPause `json:"pause,omitempty"`

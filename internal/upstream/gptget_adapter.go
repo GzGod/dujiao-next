@@ -106,6 +106,9 @@ type gptgetOrderData struct {
 	ReleaseMode       string `json:"release_mode,omitempty"`
 	RedemptionVersion int    `json:"redemption_version,omitempty"`
 	CanRetry          bool   `json:"can_retry,omitempty"`
+	ActionRequired    string `json:"action_required,omitempty"`
+	ActionMessage     string `json:"action_message,omitempty"`
+	FailureReason     string `json:"failure_reason,omitempty"`
 
 	ReleaseStatus   string                               `json:"release_status"`
 	Pause           *procurementcontract.RedemptionPause `json:"pause"`
@@ -549,7 +552,7 @@ func (a *GptgetAdapter) ReplaceRedemption(ctx context.Context, orderNo, requestI
 	return redemptionState(response.Data), nil
 }
 func redemptionState(d gptgetOrderData) *procurementcontract.RedemptionState {
-	return &procurementcontract.RedemptionState{CodeValid: d.CodeValid, ReleaseGeneration: d.ReleaseGeneration, ReleaseReason: d.ReleaseReason, ReleaseMode: d.ReleaseMode, RedemptionVersion: d.RedemptionVersion, CanRetry: d.CanRetry, Code: d.Code, Revision: d.CodeRevision, ReleaseStatus: d.ReleaseStatus, Pause: d.Pause, CanReplace: d.CanReplace, CanRefund: d.CanRefund, Progress: d.ProgressStatus, Financial: d.FinancialStatus}
+	return &procurementcontract.RedemptionState{CodeValid: d.CodeValid, ReleaseGeneration: d.ReleaseGeneration, ReleaseReason: d.ReleaseReason, ReleaseMode: d.ReleaseMode, RedemptionVersion: d.RedemptionVersion, CanRetry: d.CanRetry, ActionRequired: d.ActionRequired, ActionMessage: d.ActionMessage, FailureReason: d.FailureReason, Code: d.Code, Revision: d.CodeRevision, ReleaseStatus: d.ReleaseStatus, Pause: d.Pause, CanReplace: d.CanReplace, CanRefund: d.CanRefund, Progress: d.ProgressStatus, Financial: d.FinancialStatus}
 }
 
 func (a *GptgetAdapter) RefundRedemption(ctx context.Context, orderNo, requestID string, revision int) (*procurementcontract.RedemptionState, error) {
