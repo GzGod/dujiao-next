@@ -41,7 +41,8 @@
         </div>
       </div>
       <div class="x-container xf__bottom">
-        <span>© {{ year }} {{ brandName }}</span>
+        <span v-if="!appStore.isResellerTenant">© {{ year }} {{ brandName }}</span>
+        <span v-else />
         <span class="xf__legal">
           <RouterLink to="/terms">{{ t('footer.terms') }}</RouterLink>
           <RouterLink to="/privacy">{{ t('footer.privacy') }}</RouterLink>
