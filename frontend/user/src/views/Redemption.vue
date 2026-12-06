@@ -434,15 +434,22 @@ function reset() {
 }
 
 function validateSession() {
+  if (new TextEncoder().encode(session.value).length > 524288) {
+    throw Error(copy.value.invalid)
+  }
   let parsed
   try {
     parsed = JSON.parse(session.value)
   } catch {
     throw Error(copy.value.invalid)
   }
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'marketingEligibility' in parsed) {
+    delete parsed.marketingEligibility
+    session.value = JSON.stringify(parsed)
+  }
   if (
     !parsed ||
-    new TextEncoder().encode(session.value).length > 65536 ||
+    new TextEncoder().encode(session.value).length > 131072 ||
     typeof parsed.accessToken !== 'string' ||
     parsed.accessToken.length < 20 ||
     typeof parsed.user?.email !== 'string' ||
