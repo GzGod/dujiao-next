@@ -19,7 +19,26 @@ const emit = defineEmits<{ (e: 'view', order: AdminOrder): void }>()
 const { t, te, locale } = useI18n()
 const rows = computed(() => issuedCardRecords(props.orders))
 const upstreamRows = computed(() => rows.value.filter(row => row.fulfillment.type === 'upstream'))
-const states = ref<Record<number, { statuses: string[]; upstreamCodes: Array<{ orderNo: string; rawCode: string }>; error: boolean; checked: string }>>({})
+const reasonLabelMap: Record<string, string> = {
+  session_expired: 'Session 已失效',
+  account_risk_restricted: '账号触发安全风控',
+  app_store_unsupported: '苹果/谷歌商店订阅',
+  eligibility_rejected: '账号不符合开通条件',
+  account_delinquent: '账号存在未付欠费账单',
+  quote_exceeded: '升级报价已过期',
+  payment_declined_unpaid: '未扣款支付拒绝',
+  agent_paused: '代理主动暂停释放',
+  needs_info: '需补交 Session',
+}
+const formatReason = (d: any): string => {
+  const code = String(d?.failure_reason || d?.release_reason || '').trim()
+  const msg = String(d?.action_message || '').trim()
+  if (code && reasonLabelMap[code]) return msg ? `${reasonLabelMap[code]}：${msg}` : reasonLabelMap[code]
+  if (msg) return msg
+  if (code) return code
+  return ''
+}
+const states = ref<Record<number, { statuses: Array<{ status: string; reason: string }>; upstreamCodes: Array<{ orderNo: string; rawCode: string }>; error: boolean; checked: string }>>({})
 const refreshing = ref(false)
 const copied = ref('')
 let generation = 0
@@ -43,7 +62,7 @@ async function refreshProgress() {
         const response = await adminAPI.getProcurementOrders({ order_no: order.order_no, page_size: 100 })
         if (current !== generation) return
         const procurements = (response.data.data || []) as AdminProcurementOrder[]
-        const statuses: string[] = []
+        const statuses: Array<{ status: string; reason: string }> = []
         const upstreamCodes: Array<{ orderNo: string; rawCode: string }> = []
         let error = false
         for (const procurement of procurements.filter(p => p.upstream_order_no)) {
@@ -52,7 +71,8 @@ async function refreshProgress() {
           upstreamCodes.push({ orderNo: String(procurement.upstream_order_no || ''), rawCode })
           try {
             const result = await adminAPI.getProcurementRedemption(procurement.id)
-            statuses.push(String(result.data.data?.progress_status || 'unknown'))
+            const d = result.data.data as any
+            statuses.push({ status: String(d?.progress_status || 'unknown'), reason: formatReason(d) })
           } catch { error = true }
         }
         if (current === generation) states.value[order.id] = { statuses, upstreamCodes, error, checked: new Date().toLocaleTimeString() }
@@ -165,7 +185,10 @@ onUnmounted(() => { generation++; clearTimeout(timer); clearTimeout(copyTimer) }
           <TableCell class="min-w-44 px-4 align-top text-xs">
             <span v-if="row.fulfillment.type !== 'upstream'" class="text-muted-foreground">{{ t('issuedCards.unsupported') }}</span>
             <template v-else-if="states[row.order.id]">
-              <div v-for="(status, index) in states[row.order.id]!.statuses" :key="index" class="mb-1 inline-flex rounded-full bg-accent px-2.5 py-1 text-accent-foreground">{{ statusLabel(status) }}</div>
+              <div v-for="(item, index) in states[row.order.id]!.statuses" :key="index" class="mb-1.5 space-y-1">
+                <div class="inline-flex rounded-full bg-accent px-2.5 py-1 text-accent-foreground">{{ statusLabel(item.status) }}</div>
+                <p v-if="item.reason" class="max-w-56 line-clamp-3 text-[11px] leading-snug text-amber-700 dark:text-amber-300" :title="item.reason">{{ item.reason }}</p>
+              </div>
               <p v-if="states[row.order.id]!.error" class="text-destructive">{{ t('redemption.error') }}</p>
               <p v-else-if="!states[row.order.id]!.statuses.length" class="text-muted-foreground">{{ t('redemption.unknown') }}</p>
               <p class="mt-1 text-[11px] text-muted-foreground">{{ t('redemption.checked') }} {{ states[row.order.id]!.checked }}</p>

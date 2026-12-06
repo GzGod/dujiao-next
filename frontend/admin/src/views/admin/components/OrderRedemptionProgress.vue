@@ -7,7 +7,26 @@ import type { AdminOrder, AdminProcurementOrder } from '@/api/types'
 import { Button } from '@/components/ui/button'
 const props = defineProps<{ order: AdminOrder }>()
 const { t, te } = useI18n()
-const rows = ref<{ id: number; orderNo: string; status: string; error: boolean }[]>([])
+const reasonLabelMap: Record<string, string> = {
+  session_expired: 'Session 已失效',
+  account_risk_restricted: '账号触发安全风控',
+  app_store_unsupported: '苹果/谷歌商店订阅',
+  eligibility_rejected: '账号不符合开通条件',
+  account_delinquent: '账号存在未付欠费账单',
+  quote_exceeded: '升级报价已过期',
+  payment_declined_unpaid: '未扣款支付拒绝',
+  agent_paused: '代理主动暂停释放',
+  needs_info: '需补交 Session',
+}
+const formatReason = (d: any): string => {
+  const code = String(d?.failure_reason || d?.release_reason || '').trim()
+  const msg = String(d?.action_message || '').trim()
+  if (code && reasonLabelMap[code]) return msg ? `${reasonLabelMap[code]}：${msg}` : reasonLabelMap[code]
+  if (msg) return msg
+  if (code) return code
+  return ''
+}
+const rows = ref<{ id: number; orderNo: string; status: string; reason: string; error: boolean }[]>([])
 const loading = ref(false)
 const failed = ref(false)
 const checked = ref('')
@@ -29,8 +48,9 @@ async function refresh() {
     const results = await Promise.all(lists.flat().filter(p => p.upstream_order_no).map(async p => {
       try {
         const response = await adminAPI.getProcurementRedemption(p.id)
-        return { id: p.id, orderNo: p.local_order_no, status: response.data.data?.progress_status || 'unknown', error: false }
-      } catch { return { id: p.id, orderNo: p.local_order_no, status: 'unknown', error: true } }
+        const d = response.data.data as any
+        return { id: p.id, orderNo: p.local_order_no, status: d?.progress_status || 'unknown', reason: formatReason(d), error: false }
+      } catch { return { id: p.id, orderNo: p.local_order_no, status: 'unknown', reason: '', error: true } }
     }))
     if (current === generation) { rows.value = results; checked.value = new Date().toLocaleTimeString() }
   } catch { if (current === generation) failed.value = true }
@@ -50,9 +70,12 @@ onUnmounted(() => { generation++; clearTimeout(timer) })
     <p class="text-xs text-muted-foreground">{{ t('redemption.hint') }}</p>
     <p v-if="failed" role="status" class="text-sm text-destructive">{{ t('redemption.error') }}</p>
     <p v-else-if="!rows.length && !loading" class="text-sm text-muted-foreground">{{ t('redemption.notApplicable') }}</p>
-    <div v-for="row in rows" :key="row.id" class="flex flex-wrap justify-between items-center gap-2 rounded-xl bg-muted/50 px-3 py-3">
-      <span class="font-mono text-xs break-all">{{ row.orderNo }}</span>
-      <span class="rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground" :class="{ 'text-destructive': row.error }">{{ row.error ? t('redemption.error') : label(row.status) }}</span>
+    <div v-for="row in rows" :key="row.id" class="space-y-1.5 rounded-xl bg-muted/50 px-3 py-3">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <span class="font-mono text-xs break-all">{{ row.orderNo }}</span>
+        <span class="rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground" :class="{ 'text-destructive': row.error }">{{ row.error ? t('redemption.error') : label(row.status) }}</span>
+      </div>
+      <p v-if="row.reason" class="text-xs leading-relaxed text-amber-700 dark:text-amber-300">{{ row.reason }}</p>
     </div>
     <p v-if="checked" class="text-xs text-muted-foreground">{{ t('redemption.checked') }} · {{ checked }}</p>
   </section>
