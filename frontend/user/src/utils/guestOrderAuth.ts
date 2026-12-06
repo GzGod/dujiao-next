@@ -60,6 +60,19 @@ export const loadGuestOrderAuth = (): GuestOrderAuth => {
   if (typeof window === 'undefined') {
     return cloneGuestOrderAuth(EMPTY_GUEST_ORDER_AUTH)
   }
+  if (window.location.hash && window.location.hash.startsWith('#ga=')) {
+    try {
+      const b64 = window.location.hash.slice(4).replace(/-/g, '+').replace(/_/g, '/')
+      const decoded = atob(b64)
+      const [hEmail, hPwd] = decoded.split('\n')
+      if (hEmail && hPwd) {
+        saveGuestOrderAuth({ email: hEmail.trim(), order_password: hPwd.trim() })
+      }
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    } catch {
+      // ignore malformed hash handoff
+    }
+  }
   if (volatileGuestOrderAuth) {
     return cloneGuestOrderAuth(volatileGuestOrderAuth)
   }
