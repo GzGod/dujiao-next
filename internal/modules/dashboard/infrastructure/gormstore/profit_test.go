@@ -723,3 +723,38 @@ func TestCreditBillProfitAcrossRefundAndCancellation(t *testing.T) {
 	check(2, 0, 0)
 
 }
+
+func TestHistoricalUpgradeMarginAndRefund(t *testing.T) {
+	repo, db := setupDashboardRepositoryTest(t)
+	day := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
+	amount := money.FromDecimal(decimal.RequireFromString("1161.00"))
+	o := orderdomain.Order{OrderNo: "UPG-TEST", Currency: "CNY", Status: constants.OrderStatusPaid, TotalAmount: amount, CreatedAt: day}
+	if err := db.Create(&o).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("INSERT INTO gpt_upgrade_orders VALUES (?,?,?,?)", o.ID, o.OrderNo, "1104.94", "CNY").Error; err != nil {
+		t.Fatal(err)
+	}
+	check := func(offset int, want float64) {
+		t.Helper()
+		start := day.AddDate(0, 0, offset)
+		v, err := repo.GetProfitOverview(start, start.AddDate(0, 0, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := v.TotalRevenue - v.TotalCost + v.RefundedCost; math.Abs(got-want) > 0.000001 {
+			t.Fatalf("profit %.2f want %.2f", got, want)
+		}
+	}
+	check(0, 56.06)
+	if err := db.Create(&orderdomain.OrderRefundRecord{OrderID: o.ID, Amount: amount, CreatedAt: day.AddDate(0, 0, 1), Currency: "CNY", Type: constants.OrderRefundTypeManual}).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(1, -56.06)
+	item := orderdomain.OrderItem{OrderID: o.ID, TitleJSON: jsonmap.JSON{"zh-CN": "升级"}, Quantity: 1, TotalPrice: amount, CostPrice: money.FromDecimal(decimal.NewFromInt(1100))}
+	if err := db.Create(&item).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(0, 61)
+	check(1, -61)
+}

@@ -41,7 +41,7 @@ func (s *Service) GetOverview(ctx context.Context, input reportingdomain.Query) 
 
 	setting := s.loadSetting()
 
-	cacheKey := fmt.Sprintf("dashboard:overview:v3:%s:%d:%d:%s:%d:%d:%d:%d:%t",
+	cacheKey := fmt.Sprintf("dashboard:overview:v4:%s:%d:%d:%s:%d:%d:%d:%d:%t",
 		window.Range,
 		window.StartAt.Unix(),
 		window.EndAt.Unix(),
@@ -179,7 +179,7 @@ func (s *Service) GetTrends(ctx context.Context, input reportingdomain.Query) (*
 	}
 
 	setting := s.loadSetting()
-	cacheKey := fmt.Sprintf("dashboard:trends:v3:%s:%d:%d:%s:%t", window.Range, window.StartAt.Unix(), window.EndAt.Unix(), window.Timezone, setting.Accounting.RefundReversesCost)
+	cacheKey := fmt.Sprintf("dashboard:trends:v4:%s:%d:%d:%s:%t", window.Range, window.StartAt.Unix(), window.EndAt.Unix(), window.Timezone, setting.Accounting.RefundReversesCost)
 	if !input.ForceRefresh {
 		var cached TrendResponse
 		hit, cacheErr := cache.GetJSON(ctx, cacheKey, &cached)

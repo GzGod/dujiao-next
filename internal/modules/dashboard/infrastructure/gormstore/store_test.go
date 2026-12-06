@@ -42,6 +42,9 @@ func setupDashboardRepositoryTest(t *testing.T) (*Store, *gorm.DB) {
 	if err := db.AutoMigrate(&procurementdomain.Order{}, &paymentdomain.PaymentChannel{}, &paymentdomain.Payment{}, &orderdomain.OrderRefundRecord{}); err != nil {
 		t.Fatalf("migrate dashboard models failed: %v", err)
 	}
+	if err := db.Exec("CREATE TABLE gpt_upgrade_orders(local_order_id integer, local_order_no text unique, supply_price text, currency text)").Error; err != nil {
+		t.Fatal(err)
+	}
 	return New(db), db
 }
 

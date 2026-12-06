@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 	paymentdomain "github.com/dujiao-next/internal/modules/payment/domain"
 
 	"github.com/dujiao-next/internal/constants"
@@ -19,6 +18,16 @@ const creditBills = `SELECT p.* FROM procurement_orders p
  WHERE c.protocol = 'gptget' AND p.deleted_at IS NULL AND p.upstream_amount > 0
  AND (p.upstream_order_no <> '' OR p.upstream_order_id > 0)
  AND p.status IN ('accepted','fulfilled','completed','canceled','refunded')`
+
+// Upgrade orders have no catalog line. Prefer real lines when either the
+// order or its children already carry the sale, so reports count it once.
+const profitLines = `SELECT order_id,total_price-coupon_discount AS revenue,cost_price*quantity AS cost
+ FROM order_items WHERE deleted_at IS NULL
+ UNION ALL
+ SELECT o.id,o.total_amount-o.invoice_fee_amount,CAST(u.supply_price AS numeric)
+ FROM gpt_upgrade_orders u JOIN orders o ON o.id=u.local_order_id AND o.order_no=u.local_order_no
+ WHERE o.currency=u.currency AND NOT EXISTS (SELECT 1 FROM order_items i JOIN orders child ON child.id=i.order_id
+ WHERE i.deleted_at IS NULL AND child.deleted_at IS NULL AND (child.id=o.id OR child.parent_id=o.id))`
 
 func profitOrderStatuses() []string {
 	statuses := append([]string{}, paidOrderStatuses()...)
@@ -41,8 +50,8 @@ func (r *Store) getRefundAdjustments(startAt, endAt time.Time) ([]refundAdjustme
 	where, args := timeRangeQuery(r.db, "refund.created_at", startAt, endAt)
 	// Group item snapshots per leaf before considering bills or reseller margin.
 	leafCosts := `SELECT o.id,o.parent_id,o.currency,o.reseller_profit_amount,
- SUM(i.cost_price*i.quantity) AS snapshot_cost
- FROM orders o JOIN order_items i ON i.order_id=o.id AND i.deleted_at IS NULL
+ SUM(i.cost) AS snapshot_cost
+ FROM orders o JOIN (` + profitLines + `) i ON i.order_id=o.id
  WHERE o.deleted_at IS NULL GROUP BY o.id,o.parent_id,o.currency,o.reseller_profit_amount`
 	remaining := `COALESCE((SELECT SUM(CASE WHEN bill.status IN ('canceled','refunded') AND ` + billClearTime + ` < refund.created_at
  THEN 0 ELSE bill.upstream_amount END) FROM (` + creditBills + `) bill
@@ -80,12 +89,12 @@ func (r *Store) GetProfitTrends(startAt, endAt time.Time) ([]dashboard.ProfitTre
 	rows := make([]dashboard.ProfitTrendRow, 0)
 	timeWhere, timeArgs := timeRangeQuery(r.db, "orders.created_at", startAt, endAt)
 	args := append(timeArgs, profitOrderStatuses())
-	sales := r.db.Model(&orderdomain.OrderItem{}).Select(fmt.Sprintf(`
+	sales := r.db.Table("("+profitLines+") line").Select(fmt.Sprintf(`
  %s AS day, orders.id, orders.currency, orders.reseller_profit_amount,
- SUM(order_items.total_price - order_items.coupon_discount) AS revenue,
- SUM(order_items.cost_price * order_items.quantity) AS snapshot_cost`, orderDayExpr)).
-		Joins("JOIN orders ON orders.id = order_items.order_id").
-		Where("order_items.deleted_at IS NULL AND orders.deleted_at IS NULL AND "+timeWhere+" AND orders.status IN ?", args...).
+ SUM(line.revenue) AS revenue,
+ SUM(line.cost) AS snapshot_cost`, orderDayExpr)).
+		Joins("JOIN orders ON orders.id = line.order_id").
+		Where("orders.deleted_at IS NULL AND "+timeWhere+" AND orders.status IN ?", args...).
 		Group("orders.id, orders.currency, orders.reseller_profit_amount, " + orderDayExpr)
 	if err := r.db.Table("(?) sales", sales).
 		Select(`sales.day, SUM(sales.revenue) AS revenue,
