@@ -12,7 +12,7 @@
       <nav class="xh__nav" :class="{ 'is-open': menuOpen }" :aria-label="t('xgai.nav.label')">
         <template v-for="(item, idx) in navItems" :key="item.key">
           <RouterLink :to="item.to" :class="{ 'is-current': item.match(route.path) }" @click="menuOpen = false">{{ item.label }}</RouterLink>
-          <RouterLink v-if="idx === 0 && !appStore.isResellerTenant" to="/mac-rental" :class="{ 'is-current': route.path === '/mac-rental' }" @click="menuOpen = false">Mac 租赁</RouterLink>
+          <a v-if="idx === 0 && !appStore.isResellerTenant" href="https://mac.xuegaogx.cc" target="_blank" rel="noopener noreferrer" @click="menuOpen = false">Mac 租赁</a>
         </template>
         <a :href="appStore.redemptionUrl()" target="_blank" rel="noopener noreferrer" @click="menuOpen = false">{{ t('xgai.nav.redeem') }}</a>
         <template v-for="item in customNav" :key="item.key">
