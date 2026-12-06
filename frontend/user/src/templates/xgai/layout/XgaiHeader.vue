@@ -100,7 +100,6 @@ const accountLabel = computed(() => (userAuthStore.isAuthenticated ? t('navbar.p
 const navItems = computed(() => [
   { key: 'products', to: '/products', label: t('xgai.nav.products'), match: (p: string) => p.startsWith('/products') || p.startsWith('/categories') },
   { key: 'checker', to: { path: '/', hash: '#checker' }, label: t('xgai.nav.checker'), match: () => false },
-  { key: 'process', to: { path: '/', hash: '#process' }, label: t('xgai.nav.process'), match: () => false },
   { key: 'partner', to: '/partner/apply', label: t('xgai.nav.partner'), match: (p: string) => p === '/partner/apply' },
 ])
 const customNav = computed(() => customNavItems.value)
