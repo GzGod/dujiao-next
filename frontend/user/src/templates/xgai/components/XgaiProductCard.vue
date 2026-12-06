@@ -141,7 +141,7 @@ const cardTags = computed<Array<{ text: string; accent?: boolean }>>(() => {
   const s = title.value
   switch (gptTier.value) {
     case 'go':
-      return [{ text: '官方 $8/月' }, { text: '自动秒充', accent: true }, { text: '质保1个月' }]
+      return [{ text: '体验首选' }, { text: '自动秒充', accent: true }, { text: '质保1个月' }]
     case 'plus':
       return [{ text: '官方 $20/月' }, { text: '自动秒充', accent: true }, { text: '独享直充' }]
     case 'pro100':
