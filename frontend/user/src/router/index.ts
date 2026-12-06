@@ -125,11 +125,6 @@ const router = createRouter({
             component: templateView('Home', homeViewLoader),
         },
         {
-            path: '/mac-rental',
-            name: 'mac-rental',
-            component: () => import('../views/MacRental.vue'),
-        },
-        {
             path: '/products',
             name: 'products',
             component: () => {
