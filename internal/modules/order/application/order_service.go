@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -465,6 +466,26 @@ func (s *OrderService) createOrder(input orderCreateParams) (*orderdomain.Order,
 		return nil, ErrQueueUnavailable
 	}
 
+	var resellerEmail string
+	if isResellerOrderContext(input.Tenant) {
+		email := input.GuestEmail
+		if input.UserID != 0 {
+			if s.userRepo == nil {
+				return nil, ErrOrderCreateFailed
+			}
+			user, err := s.userRepo.GetByID(input.UserID)
+			if err != nil || user == nil {
+				return nil, ErrOrderCreateFailed
+			}
+			email = user.Email
+		}
+		resellerEmail = strings.ToLower(strings.TrimSpace(email))
+		_, host, _ := strings.Cut(resellerEmail, "@")
+		switch strings.TrimSuffix(host, ".") {
+		case "example.com", "example.net", "example.org":
+			return nil, ErrInvalidEmail
+		}
+	}
 	if err := s.checkOrderRisk(&input, true); err != nil {
 		return nil, err
 	}
@@ -589,6 +610,18 @@ func (s *OrderService) createOrder(input orderCreateParams) (*orderdomain.Order,
 		if s.riskControlSvc != nil && !input.SkipRiskControl {
 			if err := s.riskControlSvc.CheckPendingOrderAllowed(buildRiskCheckInput(input, false), input.RiskCheckResult, orderStore); err != nil {
 				return err
+			}
+		}
+		if order.ResellerID != nil && resellerEmail != "" {
+			if err := orderStore.LockRiskKeys([]string{fmt.Sprintf("reseller-unpaid:%d:%s", *order.ResellerID, resellerEmail)}); err != nil {
+				return err
+			}
+			count, err := orderStore.CountRecentUnpaidByResellerEmail(*order.ResellerID, resellerEmail, now.Add(-10*time.Minute))
+			if err != nil {
+				return err
+			}
+			if count >= 3 {
+				return orderriskcontract.ErrOrderRateLimited
 			}
 		}
 		if err := orderStore.Create(order, nil); err != nil {

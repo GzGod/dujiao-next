@@ -46,6 +46,7 @@ type Store interface {
 	CountOrderItemsByProduct(productID uint) (int64, error)
 	CountPendingByUserID(userID uint) (int64, error)
 	LockRiskKeys(keys []string) error
+	CountRecentUnpaidByResellerEmail(resellerID uint, email string, since time.Time) (int64, error)
 	CountPendingGuestByRiskIP(riskIP string) (int64, error)
 	CountPendingMemberByRiskIP(riskIP string) (int64, error)
 	SumPendingGuestQuantityByRiskIP(riskIP string, productIDs []uint) (map[uint]int64, error)

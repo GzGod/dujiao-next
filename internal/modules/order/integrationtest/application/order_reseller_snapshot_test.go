@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	riskcontract "github.com/dujiao-next/internal/modules/orderrisk/contract"
+	orderriskdomain "github.com/dujiao-next/internal/modules/orderrisk/domain"
 	paymentdomain "github.com/dujiao-next/internal/modules/payment/domain"
 
 	fulfillmentdomain "github.com/dujiao-next/internal/modules/fulfillment/domain"
@@ -86,7 +88,7 @@ func newOrderResellerSnapshotFixture(t *testing.T) orderResellerSnapshotFixture 
 	if err != nil {
 		t.Fatalf("open sqlite failed: %v", err)
 	}
-	if err := db.AutoMigrate(
+	if err := db.AutoMigrate(&orderriskdomain.LockKey{},
 		&userdomain.User{},
 		&categorydomain.Category{},
 		&productdomain.Product{},
@@ -110,8 +112,8 @@ func newOrderResellerSnapshotFixture(t *testing.T) orderResellerSnapshotFixture 
 	if err := db.Create(&category).Error; err != nil {
 		t.Fatalf("create category failed: %v", err)
 	}
-	owner := userdomain.User{Email: "reseller-order-owner@example.com", PasswordHash: "hash"}
-	buyer := userdomain.User{Email: "reseller-order-buyer@example.com", PasswordHash: "hash"}
+	owner := userdomain.User{Email: "reseller-order-owner@buyer.test", PasswordHash: "hash"}
+	buyer := userdomain.User{Email: "reseller-order-buyer@buyer.test", PasswordHash: "hash"}
 	if err := db.Create(&owner).Error; err != nil {
 		t.Fatalf("create owner failed: %v", err)
 	}
@@ -511,7 +513,7 @@ func TestCreateOrderResellerOwnerSelfDealingWritesZeroEffectiveProfit(t *testing
 func TestCreateGuestOrderResellerSnapshotBuyerUserIDZero(t *testing.T) {
 	f := newOrderResellerSnapshotFixture(t)
 	order, err := f.svc.CreateGuestOrder(CreateGuestOrderInput{
-		Email:         "guest-reseller@example.com",
+		Email:         "guest-reseller@buyer.test",
 		OrderPassword: "guest-pass",
 		Tenant:        f.tenant,
 		Items:         []CreateOrderItem{{ProductID: f.product.ID, SKUID: f.sku.ID, Quantity: 1}},
@@ -644,5 +646,32 @@ func TestOrderServiceTenantScopedGuestQueries(t *testing.T) {
 	}
 	if total != 1 || len(orders) != 1 || orders[0].ID != resellerOrder.ID {
 		t.Fatalf("expected only reseller guest order, total=%d orders=%+v", total, orders)
+	}
+}
+
+func TestResellerEmailCreationGate(t *testing.T) {
+	f := newOrderResellerSnapshotFixture(t)
+	in := CreateGuestOrderInput{Tenant: f.tenant, OrderPassword: "guest-pass", Items: []CreateOrderItem{{ProductID: f.product.ID, SKUID: f.sku.ID, Quantity: 1}}}
+	for _, email := range []string{"a@EXAMPLE.COM", "b@example.net", "c@example.org"} {
+		in.Email = email
+		if _, err := f.svc.CreateGuestOrder(in); !errors.Is(err, ErrInvalidEmail) {
+			t.Fatalf("reserved domain %s: %v", email, err)
+		}
+	}
+	for i := 0; i < 3; i++ {
+		in.Email = "Buyer@buyer.test"
+		in.ClientIP = fmt.Sprintf("192.0.2.%d", i+1)
+		if _, err := f.svc.CreateGuestOrder(in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in.Email = "buyer@buyer.test"
+	in.ClientIP = "192.0.2.200"
+	if _, err := f.svc.CreateGuestOrder(in); !errors.Is(err, riskcontract.ErrOrderRateLimited) {
+		t.Fatalf("rotated IP: %v", err)
+	}
+	count, err := ordergormstore.New(f.db, "test-key").CountRecentUnpaidByResellerEmail(f.profile.ID+1, in.Email, time.Now().Add(-10*time.Minute))
+	if err != nil || count != 0 {
+		t.Fatalf("other reseller: count=%d err=%v", count, err)
 	}
 }

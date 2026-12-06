@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dujiao-next/internal/constants"
+	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 	orderriskdomain "github.com/dujiao-next/internal/modules/orderrisk/domain"
 	"github.com/dujiao-next/internal/shared/jsonmap"
@@ -145,3 +146,47 @@ func TestRiskGateSerializesConcurrentGuestQuotaChecks(t *testing.T) {
 }
 
 var errQuotaReached = errors.New("quota reached")
+
+func TestConcurrentResellerEmailQuotaAcrossIPs(t *testing.T) {
+	db := setupRiskGateDB(t)
+	if err := db.AutoMigrate(&userdomain.User{}); err != nil {
+		t.Fatal(err)
+	}
+	const email = "buyer@merchant.test"
+	id := uint(8)
+	var wg sync.WaitGroup
+	errs := make(chan error, 10)
+	for n := 0; n < 10; n++ {
+		wg.Add(1)
+		go func(n int) {
+			defer wg.Done()
+			errs <- db.Transaction(func(tx *gorm.DB) error {
+				store := New(tx, "test-key")
+				if err := store.LockRiskKeys([]string{"reseller-unpaid:8:" + email}); err != nil {
+					return err
+				}
+				count, err := store.CountRecentUnpaidByResellerEmail(id, email, time.Now().Add(-10*time.Minute))
+				if err != nil {
+					return err
+				}
+				if count >= 3 {
+					return errQuotaReached
+				}
+				return store.Create(&orderdomain.Order{OrderNo: fmt.Sprintf("r-%d", n), ResellerID: &id, GuestEmail: email, RiskIP: fmt.Sprintf("192.0.2.%d", n+1), Status: constants.OrderStatusPendingPayment, Currency: "CNY"}, nil)
+			})
+		}(n)
+	}
+	wg.Wait()
+	close(errs)
+	accepted := 0
+	for err := range errs {
+		if err == nil {
+			accepted++
+		} else if !errors.Is(err, errQuotaReached) {
+			t.Fatal(err)
+		}
+	}
+	if accepted != 3 {
+		t.Fatalf("accepted %d", accepted)
+	}
+}

@@ -1112,3 +1112,13 @@ func (s *Store) ListRedemptionEvidence(ctx context.Context, codeHash, orderNo st
 	err := query.Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&items).Error
 	return items, total, err
 }
+
+func (r *Store) CountRecentUnpaidByResellerEmail(resellerID uint, email string, since time.Time) (int64, error) {
+	var count int64
+	err := r.db.Model(&orderdomain.Order{}).
+		Where("orders.reseller_id=? AND orders.parent_id IS NULL AND orders.deleted_at IS NULL AND orders.paid_at IS NULL AND orders.created_at>=?", resellerID, since).
+		Where("orders.status IN ?", []string{constants.OrderStatusPendingPayment, constants.OrderStatusCanceled}).
+		Where("(orders.user_id=0 AND LOWER(TRIM(orders.guest_email))=?) OR orders.user_id IN (SELECT id FROM users WHERE LOWER(TRIM(email))=? AND deleted_at IS NULL)", email, email).
+		Count(&count).Error
+	return count, err
+}
