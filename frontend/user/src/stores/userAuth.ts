@@ -28,9 +28,21 @@ export const useUserAuthStore = defineStore('user-auth', () => {
 
     const isAuthenticated = computed(() => !!token.value)
 
+    const syncSubdomainLoginCookie = (loggedIn: boolean) => {
+        if (typeof document === 'undefined' || typeof window === 'undefined') return
+        const host = window.location.hostname
+        if (host === 'xuegaogx.cc' || host.endsWith('.xuegaogx.cc')) {
+            document.cookie = loggedIn
+                ? 'xgai_logged_in=1; Domain=.xuegaogx.cc; Path=/; Max-Age=2592000; SameSite=Lax; Secure'
+                : 'xgai_logged_in=; Domain=.xuegaogx.cc; Path=/; Max-Age=0; SameSite=Lax; Secure'
+        }
+    }
+    if (token.value) syncSubdomainLoginCookie(true)
+
     const setToken = (newToken: string) => {
         token.value = newToken
         localStorage.setItem('user_token', newToken)
+        syncSubdomainLoginCookie(true)
     }
 
     const setUser = (newUser: any) => {
@@ -40,6 +52,7 @@ export const useUserAuthStore = defineStore('user-auth', () => {
 
     const clearAuth = () => {
         token.value = ''
+        syncSubdomainLoginCookie(false)
         user.value = null
         localStorage.removeItem('user_token')
         localStorage.removeItem('user_profile')
