@@ -186,6 +186,26 @@ func TestListAdminIssuedOnlyIncludesDeliveredChildrenWithoutDuplicates(t *testin
 	if err != nil || total != 1 || len(rows) != 1 || rows[0].ID != split.ID {
 		t.Fatal("buyer filter was not retained")
 	}
+	if err := db.Exec("CREATE TABLE procurement_orders (local_order_id INTEGER, deleted_at DATETIME, upstream_order_no TEXT, observed_progress TEXT)").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("INSERT INTO procurement_orders (local_order_id,upstream_order_no,observed_progress) VALUES (?, 'test', 'succeeded')", child1.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	rows, total, err = repo.ListAdmin(ordercontract.ListFilter{IssuedOnly: true, RedemptionProgress: "completed", Page: 1, PageSize: 1})
+	if err != nil || total != 1 || len(rows) != 1 || rows[0].ID != split.ID {
+		t.Fatalf("progress pagination: total=%d err=%v", total, err)
+	}
+	for _, child := range rows[0].Children {
+		if (child.Fulfillment != nil) != (child.ID == child1.ID) {
+			t.Fatalf("incorrect filtered child %d", child.ID)
+		}
+	}
+	_, total, err = repo.ListAdmin(ordercontract.ListFilter{IssuedOnly: true, RedemptionProgress: "unsupported", Page: 1, PageSize: 1})
+	if err != nil || total != 2 {
+		t.Fatalf("unsupported total=%d err=%v", total, err)
+	}
+
 	_, total, err = repo.ListAdmin(ordercontract.ListFilter{Page: 1, PageSize: 20})
 	if err != nil || total != 6 {
 		t.Fatal("ordinary order listing changed")

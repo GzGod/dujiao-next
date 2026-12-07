@@ -34,7 +34,8 @@ func TestResellerModuleOwnsCompleteVerticalSlice(t *testing.T) {
 
 	transportRoot := filepath.Join(moduleRoot, "transport", "http")
 	assertDirectoryGoFileBudget(t, filepath.Join(transportRoot, "admin"), 10)
-	assertDirectoryGoFileBudget(t, filepath.Join(transportRoot, "user"), 8)
+	assertDirectoryGoFileBudget(t, filepath.Join(transportRoot, "user"), 9)
+	assertFileDeclaresFunctions(t, filepath.Join(transportRoot, "user", "user_telegram_notify_handler.go"), []string{"GetTelegramNotify", "UpdateTelegramNotify"})
 	assertDirectoryGoFileBudget(t, filepath.Join(transportRoot, "presenter"), 4)
 	assertDirectoryGoFileBudget(t, filepath.Join(transportRoot, "shared"), 1)
 }

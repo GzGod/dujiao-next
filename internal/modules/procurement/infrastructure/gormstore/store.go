@@ -248,7 +248,7 @@ func (s *Store) CompleteReplacement(id uint, requestID, code string, revision in
 		if result.RowsAffected != 1 {
 			return errors.New("delivery missing")
 		}
-		return tx.Model(&order).Updates(map[string]interface{}{"after_sale_state": "completed", "upstream_payload": code, "code_revision": revision, "updated_at": time.Now()}).Error
+		return tx.Model(&order).Updates(map[string]interface{}{"after_sale_state": "completed", "upstream_payload": code, "code_revision": revision, "observed_progress": "unused", "updated_at": time.Now()}).Error
 	})
 }
 
@@ -260,6 +260,7 @@ func (s *Store) ReviewAfterSale(id uint, from, to string, adminID uint, remark s
 			updates["bill_cleared_at"] = gorm.Expr("COALESCE(bill_cleared_at, ?)", time.Now())
 			updates["status"] = "refunded"
 			updates["upstream_payload"] = ""
+			updates["observed_progress"] = "destroyed"
 		}
 		result := tx.Model(&procurementdomain.Order{}).Where("id = ? AND deleted_at IS NULL AND after_sale_kind = ? AND after_sale_state = ?", id, "refund", from).Updates(updates)
 		if result.Error != nil {

@@ -26,7 +26,12 @@ async function save() {
 }
 </script>
 <template>
-  <form class="space-y-3 rounded-xl border border-border bg-card p-4" @submit.prevent="save">
+  <section v-if="domain.dns?.a" class="space-y-2 rounded-xl border p-4">
+    <h3>{{ t(`${key}.title`) }} · {{ domain.domain }}</h3>
+    <p>A · {{ domain.dns.record_name }} · <code>{{ domain.dns.a }}</code></p>
+    <p class="break-all">TXT · {{ domain.dns.txt_host }} · <code>{{ domain.dns.txt_value }}</code></p>
+  </section>
+  <form v-else class="space-y-3 rounded-xl border border-border bg-card p-4" @submit.prevent="save">
     <h3 class="font-semibold">{{ t(`${key}.title`) }} · {{ domain.domain }}</h3>
     <p class="text-xs text-muted-foreground">{{ t(`${key}.hint`) }}</p>
     <div class="grid gap-3 md:grid-cols-2">

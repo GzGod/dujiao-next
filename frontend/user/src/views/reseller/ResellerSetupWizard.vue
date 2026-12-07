@@ -7,7 +7,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import StoreBuilder from '../../components/reseller/StoreBuilder.vue'
@@ -124,6 +124,37 @@ async function verify(){
     notice.value=state.value.verified?'':t('storefrontSetup.wait')
   }catch(error){failure(error)}finally{busy.value=false}
 }
+// DNS provisioning is asynchronous. Poll the read-only snapshot while the
+// visible wizard waits, without repeatedly enqueueing verification jobs.
+watch(() => loaded.value && state.value.step === 2 && !state.value.verified && domain.value?.id,
+  (id, _, onCleanup) => {
+    if (!id) return
+    let stopped = false
+    let pending = false
+    async function refresh() {
+      if (pending || busy.value || document.hidden) return
+      pending = true
+      try {
+        const response = await resellerAPI.managementProfile()
+        if (stopped || busy.value || domain.value?.id !== id) return
+        current.value = response.data.data
+        state.value.verified = !!domain.value && isStorefrontReady(domain.value)
+        if (state.value.verified) notice.value = ''
+      } catch {
+        // A temporary network error can be retried on the next tick.
+      } finally {
+        pending = false
+      }
+    }
+    const timer = window.setInterval(refresh, 5000)
+    document.addEventListener('visibilitychange', refresh)
+    onCleanup(() => {
+      stopped = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    })
+    void refresh()
+  })
 async function upload(file:File,field:'logo'|'favicon'){
   if(busy.value)return
   busy.value=true

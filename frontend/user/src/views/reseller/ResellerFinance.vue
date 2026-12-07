@@ -18,10 +18,16 @@
 
     <template v-else>
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <ResellerMetricCard v-if="!dashboard?.profit?.length" :label="t('resellerConsole.dashboard.netProfit')" :value="dashboard ? '0.00' : '—'" :icon="Banknote" tone="success" />
+        <ResellerMetricCard v-for="item in dashboard?.profit" :key="item.currency" :label="t('resellerConsole.dashboard.netProfit')" :value="formatResellerConsoleAmount(item.net_profit, item.currency)" :hint="t('resellerConsole.dashboard.pendingProfit') + ' · ' + formatResellerConsoleAmount(item.pending_profit, item.currency)" :icon="Banknote" tone="success" />
         <ResellerMetricCard :label="t('personalCenter.reseller.primaryAvailable')" :value="primaryBalanceText" :hint="primaryBalanceHint" :icon="Banknote" tone="success" />
         <ResellerMetricCard :label="t('personalCenter.reseller.currencyCount')" :value="balances.length" :icon="Wallet" tone="info" />
         <ResellerMetricCard :label="t('personalCenter.reseller.settlementStatus')" :value="statusText" :icon="BadgeCheck" tone="accent" />
       </div>
+      <p class="text-sm leading-relaxed text-muted-foreground">
+        {{ t('resellerConsole.dashboard.settlementRule') }}
+        <RouterLink to="/reseller/ledger" class="underline underline-offset-2">{{ t('resellerConsole.nav.ledger') }}</RouterLink>
+      </p>
 
       <ResellerPageState v-if="balances.length === 0" :title="t('personalCenter.reseller.balanceEmpty')" :icon="Banknote">
         <Button as-child>

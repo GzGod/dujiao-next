@@ -56,7 +56,8 @@ func TestUpstreamHandlerImplementationIsSplitByResource(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(wiringDirectory, "wiring.go")); err != nil {
 		t.Fatalf("upstream wiring missing: %v", err)
 	}
-	assertDirectoryGoFileBudget(t, wiringDirectory, 3)
+	assertDirectoryGoFileBudget(t, wiringDirectory, 4)
+	assertFileDeclaresFunctions(t, filepath.Join(wiringDirectory, "redemption_proxy.go"), []string{"TryHandleAliasRedemption"})
 }
 
 func TestUpstreamHandlerTypesLiveWithTheirResources(t *testing.T) {

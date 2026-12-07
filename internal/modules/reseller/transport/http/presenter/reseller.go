@@ -1,6 +1,7 @@
 package presenter
 
 import (
+	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
 	"time"
 
 	resellerdomain "github.com/dujiao-next/internal/modules/reseller/domain"
@@ -52,11 +53,12 @@ type ResellerWithdrawResp struct {
 }
 
 type ResellerDashboardResp struct {
-	Opened                 bool                        `json:"opened"`
-	Profile                *ResellerProfileSummaryResp `json:"profile,omitempty"`
-	Balances               []ResellerBalanceResp       `json:"balances,omitempty"`
-	WithdrawEnabled        bool                        `json:"withdraw_enabled"`
-	WithdrawDisabledReason string                      `json:"withdraw_disabled_reason,omitempty"`
+	Profit                 []resellercontract.ProfitByCurrency `json:"profit"`
+	Opened                 bool                                `json:"opened"`
+	Profile                *ResellerProfileSummaryResp         `json:"profile,omitempty"`
+	Balances               []ResellerBalanceResp               `json:"balances,omitempty"`
+	WithdrawEnabled        bool                                `json:"withdraw_enabled"`
+	WithdrawDisabledReason string                              `json:"withdraw_disabled_reason,omitempty"`
 }
 
 type ResellerManagementProfileResp struct {

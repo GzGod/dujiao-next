@@ -17,22 +17,26 @@ import (
 )
 
 func TestResolveAllowedOrigin(t *testing.T) {
-	got := resolveAllowedOrigin("https://example.com", []string{"*"}, false)
+	got := resolveAllowedOrigin("https://example.com", "example.com", []string{"*"}, false)
 	if got != "*" {
 		t.Fatalf("wildcard without credentials should return *, got %s", got)
 	}
 
-	got = resolveAllowedOrigin("https://example.com", []string{"*"}, true)
+	got = resolveAllowedOrigin("https://example.com", "example.com", []string{"*"}, true)
 	if got != "https://example.com" {
 		t.Fatalf("wildcard with credentials should echo origin, got %s", got)
 	}
 
-	got = resolveAllowedOrigin("https://a.example.com", []string{"https://a.example.com", "https://b.example.com"}, false)
+	if got := resolveAllowedOrigin("https://other.example", "example.com", []string{"*"}, true); got != "" {
+		t.Fatal("untrusted origin allowed with credentials")
+	}
+
+	got = resolveAllowedOrigin("https://a.example.com", "example.com", []string{"https://a.example.com", "https://b.example.com"}, false)
 	if got != "https://a.example.com" {
 		t.Fatalf("allow-list should return matched origin, got %s", got)
 	}
 
-	got = resolveAllowedOrigin("https://x.example.com", []string{"https://a.example.com"}, false)
+	got = resolveAllowedOrigin("https://x.example.com", "example.com", []string{"https://a.example.com"}, false)
 	if got != "" {
 		t.Fatalf("unmatched origin should be empty, got %s", got)
 	}

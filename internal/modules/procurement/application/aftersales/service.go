@@ -19,7 +19,7 @@ var ErrUnsupported = errors.New("aftersale operation unsupported")
 type Repository interface {
 	GetByID(uint) (*procurementdomain.Order, error)
 	CheckRedemptionAccess(context.Context, uint) error
-	ObserveRedemptionProgress(context.Context, uint, string, string) error
+	ObserveRedemptionProgress(context.Context, *procurementdomain.Order, string, string) error
 	BeginAfterSale(uint, string, string, string, int) (bool, error)
 	CompleteReplacement(uint, string, string, int) error
 }
@@ -77,7 +77,7 @@ func (s *Service) inspect(ctx context.Context, id uint, audit bool) (*procuremen
 	if err := checkAccess(); err != nil {
 		return nil, err
 	}
-	if err := s.Store.ObserveRedemptionProgress(ctx, o.LocalOrderID, result.Code, result.Progress); err != nil {
+	if err := s.Store.ObserveRedemptionProgress(ctx, o, result.Code, result.Progress); err != nil {
 		return nil, err
 	}
 	if audit {

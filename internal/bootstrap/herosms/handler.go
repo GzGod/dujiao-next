@@ -25,7 +25,7 @@ const (
 	heroSMSBaseURL        = "https://hero-sms.com/stubs/handler_api.php"
 	heroSMSServiceOpenAI  = "dr"
 	heroSMSCountryUSAPhys = "187"
-	heroSMSProductSlug    = "openai-us-sms"
+	heroSMSProductSlug    = "openai-us-physical-sms"
 	maxSMSAttempts        = 3
 	cancelCooldownSeconds = 90
 	activationTTL         = 20 * time.Minute
@@ -164,13 +164,10 @@ func RegisterUserRoutes(group *gin.RouterGroup, app *container.Container) {
 					if strings.HasPrefix(raw, "STATUS_OK:") {
 						code := strings.TrimSpace(strings.TrimPrefix(raw, "STATUS_OK:"))
 						now := time.Now()
-						last.SMSCode = code
-						last.Status = "received"
-						last.UpdatedAt = now
-						_ = gormdb.DB.Save(last).Error
-						// Mark order delivered/completed
-						_ = gormdb.DB.Model(&orderdomain.Order{}).Where("id = ? OR parent_id = ?", order.ID, order.ID).
-							Updates(map[string]interface{}{"status": constants.OrderStatusDelivered, "updated_at": now}).Error
+						if code == "" || recordReceipt(gormdb.DB.WithContext(c.Request.Context()), last, code, now) != nil {
+							c.JSON(http.StatusInternalServerError, gin.H{"status_code": 500, "msg": "保存交付记录失败，请稍后刷新"})
+							return
+						}
 					} else if raw == "STATUS_CANCEL" {
 						last.Status = "canceled"
 						last.UpdatedAt = time.Now()

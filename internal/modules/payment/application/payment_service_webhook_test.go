@@ -2,7 +2,10 @@ package application
 
 import (
 	"errors"
+	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
+	paymentdomain "github.com/dujiao-next/internal/modules/payment/domain"
 	"testing"
+	"time"
 
 	"github.com/dujiao-next/internal/constants"
 )
@@ -54,5 +57,58 @@ func TestHandlePaypalWebhookRequiresChannelID(t *testing.T) {
 	})
 	if !errors.Is(err, ErrPaymentInvalid) {
 		t.Fatalf("expected ErrPaymentInvalid for paypal without channel_id, got: %v", err)
+	}
+}
+
+func TestCallbackReferenceBinding(t *testing.T) {
+	for _, provider := range []string{constants.PaymentProviderXorpay, constants.PaymentProviderEpusdt, constants.PaymentProviderOkpay} {
+		for _, refs := range [][2]string{{"", "first"}, {"first", "first"}, {"first", "other"}, {"first", ""}} {
+			payment := &paymentdomain.Payment{ProviderType: provider, ProviderRef: refs[0]}
+			input := PaymentCallbackInput{ProviderRef: refs[1]}
+			wantConflict := provider != constants.PaymentProviderOkpay && refs[1] == "other"
+			if err := validateCallbackPaymentFacts(payment, "", constants.PaymentStatusPending, input); (err != nil) != wantConflict {
+				t.Fatalf("%s %v: %v", provider, refs, err)
+			}
+		}
+	}
+}
+
+func TestCallbackReferenceWrites(t *testing.T) {
+	for _, provider := range []string{constants.PaymentProviderXorpay, constants.PaymentProviderEpusdt} {
+		for _, fillOnly := range []bool{true, false} {
+			p := &paymentdomain.Payment{ProviderType: provider, ProviderRef: "  "}
+			if !updateCallbackReference(p, "  first  ", fillOnly) || p.ProviderRef != "first" {
+				t.Fatal("first reference not normalized")
+			}
+			for _, ref := range []string{"   ", " first ", "other"} {
+				if updateCallbackReference(p, ref, fillOnly) || p.ProviderRef != "first" {
+					t.Fatal("existing reference overwritten")
+				}
+			}
+		}
+	}
+}
+
+func TestUnpaidEmailCorrection(t *testing.T) {
+	now := time.Now()
+	for _, tc := range []struct {
+		name, email, status string
+		paid                *time.Time
+		offset              time.Duration
+		want                bool
+	}{
+		{"one edit", "buyer58@example.com", constants.OrderStatusPendingPayment, nil, -time.Minute, true},
+		{"two edits", "buyer47@example.com", constants.OrderStatusPendingPayment, nil, -time.Minute, false},
+		{"different domain", "buyer58@example.net", constants.OrderStatusPendingPayment, nil, -time.Minute, false},
+		{"previously paid", "buyer58@example.com", constants.OrderStatusCanceled, &now, -time.Minute, false},
+		{"fulfilled", "buyer58@example.com", constants.OrderStatusDelivered, nil, -time.Minute, false},
+		{"later order", "buyer58@example.com", constants.OrderStatusPendingPayment, nil, time.Minute, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			prior := orderdomain.Order{GuestEmail: tc.email, Status: tc.status, PaidAt: tc.paid, CreatedAt: now.Add(tc.offset)}
+			if got := unpaidEmailCorrection(now, "buyer59@example.com", prior); got != tc.want {
+				t.Fatalf("got %v want %v", got, tc.want)
+			}
+		})
 	}
 }

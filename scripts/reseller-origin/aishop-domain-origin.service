@@ -1,0 +1,9 @@
+[Unit]
+Description=Provision verified AIshop reseller domains
+After=network-online.target nginx.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/aishop-reseller-origin.env
+ExecStart=/usr/local/lib/aishop-domain-origin/provision.py
+PrivateTmp=true
+NoNewPrivileges=true

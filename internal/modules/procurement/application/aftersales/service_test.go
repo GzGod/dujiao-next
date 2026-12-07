@@ -27,7 +27,7 @@ func (s *testStore) CheckRedemptionAccess(context.Context, uint) error {
 	return s.accessErr
 }
 
-func (s *testStore) ObserveRedemptionProgress(context.Context, uint, string, string) error {
+func (s *testStore) ObserveRedemptionProgress(context.Context, *procurementdomain.Order, string, string) error {
 	return nil
 }
 

@@ -11,11 +11,11 @@ import { adminUrl } from '@/utils/adminBase'
 import { copyText } from '@/utils/clipboard'
 import { notifyError } from '@/utils/notify'
 import { formatSkuDisplayLabel } from '@/utils/sku'
-import { issuedCardRecords } from '@/utils/issuedCards'
+import { issuedCardRecords, isCompletedRedemption } from '@/utils/issuedCards'
 import TableSkeleton from '@/components/TableSkeleton.vue'
 
-const props = defineProps<{ orders: AdminOrder[]; loading: boolean }>()
-const emit = defineEmits<{ (e: 'view', order: AdminOrder): void }>()
+const props = defineProps<{ orders: AdminOrder[]; loading: boolean; progressFilter?: string }>()
+const emit = defineEmits<{ (e: 'view', order: AdminOrder): void; (e: 'progress-changed'): void }>()
 const { t, te, locale } = useI18n()
 const rows = computed(() => issuedCardRecords(props.orders))
 const upstreamRows = computed(() => rows.value.filter(row => row.fulfillment.type === 'upstream'))
@@ -44,7 +44,13 @@ const copied = ref('')
 let generation = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 let copyTimer: ReturnType<typeof setTimeout> | undefined
-const statusLabel = (status: string) => t(te(`redemption.${status}`) ? `redemption.${status}` : 'redemption.unknown')
+function progressGroup(status: string) {
+  if (status === 'inactive') return 'unused'
+  if (status === 'success' || status === 'succeeded') return 'completed'
+  if (status === 'needs_info') return 'needs_action'
+  return te(`redemption.${status}`) ? status : 'unknown'
+}
+const statusLabel = (status: string) => t(`redemption.${progressGroup(status)}`)
 function schedule() {
   if (!upstreamRows.value.length) return
   timer = setTimeout(() => { if (!document.hidden) void refreshProgress(); else schedule() }, 30000)
@@ -59,7 +65,7 @@ async function refreshProgress() {
     while (queue.length && current === generation) {
       const order = queue.shift()!
       try {
-        const response = await adminAPI.getProcurementOrders({ order_no: order.order_no, page_size: 100 })
+        const response = await adminAPI.getProcurementOrders({ order_no: order.order_no, page_size: 100, progress_only: true })
         if (current !== generation) return
         const procurements = (response.data.data || []) as AdminProcurementOrder[]
         const statuses: Array<{ status: string; reason: string }> = []
@@ -69,6 +75,10 @@ async function refreshProgress() {
           if (current !== generation) return
           const rawCode = String((procurement as any).upstream_payload || '').trim()
           upstreamCodes.push({ orderNo: String(procurement.upstream_order_no || ''), rawCode })
+          if (isCompletedRedemption(procurement.observed_progress)) {
+            statuses.push({ status: 'completed', reason: '' })
+            continue
+          }
           try {
             const result = await adminAPI.getProcurementRedemption(procurement.id)
             const d = result.data.data as any
@@ -82,7 +92,15 @@ async function refreshProgress() {
     }
   }
   await Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker))
-  if (current === generation) { refreshing.value = false; schedule() }
+  if (current !== generation) return
+  refreshing.value = false
+  schedule()
+  const filter = props.progressFilter
+  if (filter && filter !== '__all__' && upstreamRows.value.some(row => {
+    const state = states.value[row.order.id]
+    return state && !state.error && state.statuses.length > 0 &&
+      state.statuses.every(item => progressGroup(item.status) !== filter)
+  })) emit('progress-changed')
 }
 async function copy(content: string, key: string) {
   try {

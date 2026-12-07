@@ -5,6 +5,7 @@ import (
 	"github.com/dujiao-next/internal/logger"
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 	ordertransport "github.com/dujiao-next/internal/modules/order/transport/http"
+	"github.com/dujiao-next/internal/platform/database/gormdb"
 )
 
 // Handlers contains every order HTTP entrypoint required by the router.
@@ -27,7 +28,7 @@ func New(c *container.Container) Handlers {
 			orderAdminPromotionAdapter{promotions: c.PromotionRepo},
 			orderAdminPaymentAdapter{payments: c.PaymentStore},
 			orderAdminPaymentChannelAdapter{channels: c.PaymentChannelStore},
-		),
+		).WithUpgrades(loadUpgradeSummaries),
 		AdminRefund: NewAdminRefundHandler(c),
 		User: ordertransport.NewUserHandler(
 			orderUserQueryAdapter{orders: c.OrderService},
@@ -104,4 +105,17 @@ func NewAdminRefundHandler(c *container.Container) *ordertransport.AdminRefundHa
 		}
 	}
 	return h
+}
+
+func loadUpgradeSummaries(ids []uint) (map[uint]*ordertransport.UpgradeSummary, error) {
+	var rows []ordertransport.UpgradeSummary
+	err := gormdb.DB.Table("gpt_upgrade_orders u").Joins("JOIN orders o ON o.id=u.local_order_id AND o.order_no=u.local_order_no").Select("u.local_order_id,u.current_label,u.target_label,u.progress_status,u.supply_price").Where("u.local_order_id IN ?", ids).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[uint]*ordertransport.UpgradeSummary, len(rows))
+	for i := range rows {
+		result[rows[i].LocalOrderID] = &rows[i]
+	}
+	return result, nil
 }

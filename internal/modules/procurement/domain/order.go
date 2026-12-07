@@ -13,6 +13,7 @@ const PayloadPreviewMaxLines = 100
 
 // Order 是采购上下文的聚合根。
 type Order struct {
+	ObservedProgress          string       `gorm:"size:64" json:"observed_progress,omitempty"`
 	BillClearedAt             *time.Time   `json:"-"`
 	AfterSaleAdminID          uint         `gorm:"not null;default:0" json:"after_sale_admin_id,omitempty"`
 	AfterSaleReviewRemark     string       `gorm:"type:text" json:"after_sale_review_remark,omitempty"`

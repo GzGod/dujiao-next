@@ -149,6 +149,20 @@ func seedAdminResellerManagementProfile(t *testing.T, db *gorm.DB, status string
 func TestAdminResellerManagementApproveProfileActivatesWithoutAutoDomain(t *testing.T) {
 	h, db := setupAdminResellerManagementHandlerTest(t)
 	profile := seedAdminResellerManagementProfile(t, db, resellerdomain.ProfileStatusPendingReview)
+	calls := 0
+	h.ResellerManagementService.EnqueueApprovalEmail = func(id uint, reviewed time.Time) error {
+		var stored resellerdomain.Profile
+		if err := db.First(&stored, id).Error; err != nil || id != profile.ID || stored.Status != "active" || reviewed.IsZero() {
+			t.Fatalf("email queued before committed approval: %v", err)
+		}
+		calls++
+		return nil
+	}
+	defer func() {
+		if calls != 1 {
+			t.Fatalf("expected one approval email job, got %d", calls)
+		}
+	}()
 	c, recorder := newAdminResellerManagementContext(http.MethodPost, fmt.Sprintf("/admin/resellers/profiles/%d/approve", profile.ID), strings.NewReader(`{"default_markup_percent":"8.00","max_markup_percent":"40.00"}`))
 	c.Params = gin.Params{{Key: "id", Value: fmt.Sprintf("%d", profile.ID)}}
 

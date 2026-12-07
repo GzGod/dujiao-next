@@ -42,3 +42,8 @@ export function issuedCardRecords(orders: AdminOrder[]): IssuedCardRecord[] {
   }
   return rows
 }
+
+/** The upstream uses all three values for a successfully completed redemption. */
+export function isCompletedRedemption(progress?: string): boolean {
+  return progress === 'completed' || progress === 'success' || progress === 'succeeded'
+}

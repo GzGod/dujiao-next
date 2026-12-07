@@ -60,7 +60,7 @@ export const loadGuestOrderAuth = (): GuestOrderAuth => {
   if (typeof window === 'undefined') {
     return cloneGuestOrderAuth(EMPTY_GUEST_ORDER_AUTH)
   }
-  if (window.location.hash && window.location.hash.startsWith('#ga=')) {
+  if (window.location?.hash?.startsWith('#ga=')) {
     try {
       const b64 = window.location.hash.slice(4).replace(/-/g, '+').replace(/_/g, '/')
       const decoded = atob(b64)

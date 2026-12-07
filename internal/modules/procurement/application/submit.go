@@ -173,6 +173,7 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	now := time.Now()
 	upstreamFields := map[string]interface{}{
 		"upstream_order_id": resp.OrderID,
+		"observed_progress": "",
 		"upstream_order_no": resp.OrderNo,
 		"upstream_amount":   resp.Amount,
 		"upstream_currency": resp.Currency,

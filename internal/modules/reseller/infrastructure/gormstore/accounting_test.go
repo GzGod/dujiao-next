@@ -416,3 +416,25 @@ func TestResellerAccountingRepositoryListAdminWithdrawRequestsFiltersAndPreloads
 		t.Fatalf("expected processor preload, got %+v", got[0].Processor)
 	}
 }
+
+func TestProfitByCurrencyUsesOwnNetEarnings(t *testing.T) {
+	db := openResellerAccountingRepoTestDB(t)
+	for i, e := range []struct {
+		id                             uint
+		currency, kind, status, amount string
+	}{
+		{1, "CNY", "order_profit", "pending_confirm", "10.50"}, {1, "CNY", "refund_deduct", "pending_confirm", "-2.00"},
+		{1, "CNY", "order_profit", "available", "3.00"}, {1, "CNY", "withdraw_paid", "withdrawn", "-3.00"},
+		{1, "CNY", "order_profit", "canceled", "100"}, {2, "CNY", "order_profit", "available", "100"},
+		{1, "USD", "order_profit", "available", "2.00"},
+	} {
+		entry := resellerdomain.LedgerEntry{ResellerID: e.id, Currency: e.currency, Type: e.kind, Status: e.status, Amount: money.FromDecimal(decimal.RequireFromString(e.amount)), IdempotencyKey: fmt.Sprint("profit-test-", i)}
+		if err := db.Create(&entry).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := New(db).ProfitByCurrency(1)
+	if err != nil || len(rows) != 2 || rows[0].Currency != "CNY" || rows[0].NetProfit.StringFixed(2) != "11.50" || rows[0].PendingProfit.StringFixed(2) != "8.50" || rows[1].NetProfit.StringFixed(2) != "2.00" {
+		t.Fatalf("unexpected earnings: %+v, %v", rows, err)
+	}
+}

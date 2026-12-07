@@ -18,13 +18,15 @@ import (
 
 	"github.com/dujiao-next/internal/cache"
 	"github.com/dujiao-next/internal/config"
+	"github.com/dujiao-next/internal/logger"
 	"github.com/dujiao-next/internal/shared/money"
 	"github.com/shopspring/decimal"
 )
 
 type ManagementService struct {
-	store resellercontract.ManagementStore
-	cfg   config.ResellerConfig
+	EnqueueApprovalEmail func(profileID uint, reviewedAt time.Time) error
+	store                resellercontract.ManagementStore
+	cfg                  config.ResellerConfig
 }
 
 type ResellerApplyInput struct {
@@ -199,6 +201,11 @@ func (s *ManagementService) ApproveProfile(ctx context.Context, adminID, profile
 	})
 	if err != nil {
 		return nil, err
+	}
+	if result != nil && result.Profile != nil && result.Profile.ReviewedAt != nil && s.EnqueueApprovalEmail != nil {
+		if err := s.EnqueueApprovalEmail(result.Profile.ID, *result.Profile.ReviewedAt); err != nil {
+			logger.Warnw("reseller_approval_email_enqueue_failed", "profile_id", result.Profile.ID, "error", err)
+		}
 	}
 	if result != nil && result.SystemDomain != nil {
 		_ = cache.DelResellerDomain(ctx, result.SystemDomain.Domain)

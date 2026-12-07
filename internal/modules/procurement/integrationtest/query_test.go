@@ -9,6 +9,7 @@ import (
 	procurementgormstore "github.com/dujiao-next/internal/modules/procurement/infrastructure/gormstore"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -502,5 +503,47 @@ func TestAfterSaleReservationAndDeliveryAreAtomic(t *testing.T) {
 	}
 	if delivery.Payload != "" || delivery.Status != "refunded" {
 		t.Fatal("refunded code still delivered")
+	}
+}
+
+func TestSupplierReleaseBatchDeduplicatesConcurrentObservations(t *testing.T) {
+	db := setupProcurementTestDB(t)
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB.SetMaxOpenConns(1)
+	if err = db.AutoMigrate(&procurementdomain.ReleaseBatch{}); err != nil {
+		t.Fatal(err)
+	}
+	s := procurementgormstore.New(db)
+	order := &procurementdomain.Order{ID: 1, ConnectionID: 2, UpstreamOrderNo: "test-original"}
+	state := procurementcontract.RedemptionState{CodeValid: true, ReleaseStatus: "released", Financial: "paid", ReleaseGeneration: 1, RedemptionVersion: 3}
+	var wg sync.WaitGroup
+	for range 12 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := s.RecordReleaseBatch(order, &state); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	state.ReleaseGeneration++
+	state.ReleaseMode = "refund_only"
+	if err = s.RecordReleaseBatch(order, &state); err != nil {
+		t.Fatal(err)
+	}
+	var n int64
+	if err = db.Model(&procurementdomain.ReleaseBatch{}).Count(&n).Error; err != nil || n != 1 {
+		t.Fatalf("entries=%d err=%v", n, err)
+	}
+	state.ReleaseMode = "retry_or_refund"
+	if err = s.RecordReleaseBatch(order, &state); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Model(&procurementdomain.ReleaseBatch{}).Count(&n).Error; err != nil || n != 2 {
+		t.Fatalf("entries=%d err=%v", n, err)
 	}
 }

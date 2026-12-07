@@ -60,9 +60,15 @@
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <ResellerMetricCard :label="t('resellerConsole.dashboard.orderTotal')" :value="stats?.total || 0" :icon="ShoppingBag" tone="accent" />
         <ResellerMetricCard :label="t('resellerConsole.orders.paidOrders')" :value="paidCount" :hint="paidRatioText" :icon="CheckCircle2" tone="success" />
+        <ResellerMetricCard v-if="!dashboard?.profit?.length" :label="t('resellerConsole.dashboard.netProfit')" :value="dashboard ? '0.00' : '—'" :icon="Banknote" tone="success" />
+        <ResellerMetricCard v-for="item in dashboard?.profit" :key="item.currency" :label="t('resellerConsole.dashboard.netProfit')" :value="formatResellerConsoleAmount(item.net_profit, item.currency)" :hint="t('resellerConsole.dashboard.pendingProfit') + ' · ' + formatResellerConsoleAmount(item.pending_profit, item.currency)" :icon="Banknote" tone="success" />
         <ResellerMetricCard :label="t('personalCenter.reseller.primaryAvailable')" :value="primaryBalanceText" :hint="primaryBalanceHint" :icon="Banknote" tone="info" />
         <ResellerMetricCard :label="t('resellerConsole.dashboard.domainCount')" :value="profileSnapshot?.domains?.length || 0" :icon="Globe" tone="neutral" />
       </div>
+      <p class="text-sm leading-relaxed text-muted-foreground">
+        {{ t('resellerConsole.dashboard.settlementRule') }}
+        <RouterLink to="/reseller/ledger" class="underline underline-offset-2">{{ t('resellerConsole.nav.ledger') }}</RouterLink>
+      </p>
 
       <!-- 开店清单 -->
       <Card class="p-5">

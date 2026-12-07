@@ -53,8 +53,15 @@ type AdminWithdrawListFilter struct {
 	CreatedTo   *time.Time
 }
 
+type ProfitByCurrency struct {
+	Currency      string          `json:"currency"`
+	NetProfit     decimal.Decimal `json:"net_profit"`
+	PendingProfit decimal.Decimal `json:"pending_profit"`
+}
+
 // UserFinanceDashboard 用户侧分销财务看板。
 type UserFinanceDashboard struct {
+	Profit                 []ProfitByCurrency
 	Opened                 bool
 	Profile                *resellerdomain.Profile
 	Balances               []resellerdomain.BalanceAccount
@@ -127,6 +134,7 @@ type WithdrawListFilter struct {
 
 // AccountingQueryStore 是分销财务只读查询用例所需的最小持久化端口。
 type AccountingQueryStore interface {
+	ProfitByCurrency(uint) ([]ProfitByCurrency, error)
 	GetProfileByUserID(userID uint) (*resellerdomain.Profile, error)
 	ListBalanceAccounts(filter BalanceAccountListFilter) ([]resellerdomain.BalanceAccount, int64, error)
 	ListLedgerEntries(filter LedgerListFilter) ([]resellerdomain.LedgerEntry, int64, error)

@@ -27,10 +27,10 @@ func TestProcurementUsesCompleteVerticalLayout(t *testing.T) {
 	if production != 0 || total != 0 {
 		t.Fatalf("procurement module root must remain structural only, got production=%d total=%d", production, total)
 	}
-	assertDirectoryGoFileBudget(t, applicationRoot, 8)
+	assertDirectoryGoFileBudget(t, applicationRoot, 9)
 	assertDirectoryGoFileBudget(t, contractRoot, 3)
 	assertDirectoryGoFileBudget(t, domainRoot, 1)
-	assertDirectoryGoFileBudget(t, storeRoot, 2)
+	assertDirectoryGoFileBudget(t, storeRoot, 4)
 	assertDirectoryGoFileBudget(t, orderReaderRoot, 1)
 	assertDirectoryGoFileBudget(t, mappingReaderRoot, 1)
 	assertDirectoryGoFileBudget(t, upstreamGatewayRoot, 1)
@@ -56,6 +56,8 @@ func TestProcurementUsesCompleteVerticalLayout(t *testing.T) {
 	assertFileDeclaresTypes(t, filepath.Join(transportRoot, "admin_handler.go"), []string{"AdminHandler", "Service"})
 	assertFileDeclaresFunctions(t, filepath.Join(transportRoot, "routes.go"), []string{"RegisterAdminRoutes"})
 
+	assertFileDeclaresFunctions(t, filepath.Join(storeRoot, "lifecycle.go"), []string{"CreateUpstreamFulfillment", "CompleteDelivery"})
+	assertFileDeclaresFunctions(t, filepath.Join(storeRoot, "alias_store.go"), []string{"ClaimReleasedBatchAlias"})
 	expected := map[string][]string{
 		"service.go": {"NewService"},
 		"create.go":  {"CreateForOrder", "createProcurementForSingleOrder", "hasUpstreamItems"},
@@ -64,7 +66,7 @@ func TestProcurementUsesCompleteVerticalLayout(t *testing.T) {
 			"rollbackLocalOrderOnProcurementFailure", "notifyProcurementFailure", "handleSubmitFailure",
 			"isRetryableErrorCode", "parseRetryIntervals", "recordUpstreamOrderAfterStatusChanged",
 		},
-		"callback.go": {"HandleUpstreamCallback", "createUpstreamFulfillment", "isUpstreamTransitionAllowed"},
+		"callback.go": {"HandleUpstreamCallback", "isUpstreamTransitionAllowed"},
 		"poll.go":     {"PollUpstreamStatus", "requeuePoll", "SyncAcceptedOrders", "syncAcceptedOrder", "requeueStalledSubmissions", "mapProcurementUpstreamStatus"},
 		"query.go": {
 			"GetByID", "GetByLocalOrderNo", "List", "StatsByStatus", "FillParentOrderNo", "fillParentOrderNos",
@@ -73,7 +75,8 @@ func TestProcurementUsesCompleteVerticalLayout(t *testing.T) {
 			"fillUpstreamRefundRecordsForProcurementOrder", "isPositiveUpstreamRefundAmount",
 			"fillUpstreamRefundRecordsForProcurementOrders",
 		},
-		"manual.go": {"RetryManual", "CancelManual"},
+		"release_reuse.go": {"tryReuseReleasedBatch", "wrapInitialAliasFulfillment"},
+		"manual.go":        {"RetryManual", "CancelManual"},
 	}
 	for file, want := range expected {
 		parsed := parseProductionGoFile(t, filepath.Join(applicationRoot, file))

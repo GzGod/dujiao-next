@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
 	procurementdomain "github.com/dujiao-next/internal/modules/procurement/domain"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -79,7 +80,7 @@ func (s *Store) IssueInitialAlias(order *procurementdomain.Order, upstreamSKUID 
 }
 
 // ErrReleaseBatchUnavailable indicates the batch was already claimed or refunded.
-var ErrReleaseBatchUnavailable = errors.New("release batch unavailable")
+var ErrReleaseBatchUnavailable = procurementcontract.ErrReleaseBatchUnavailable
 
 // ClaimReleasedBatchAlias atomically revokes any prior active alias (A1) for the upstream order,
 // issues at most one new alias (A2) for (connection_id, upstream_order_no, generation),

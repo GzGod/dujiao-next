@@ -344,7 +344,24 @@ func heldForRedemption(status string) bool {
 
 // ObserveRedemptionProgress retires an unused observation only for the same
 // code, so a delayed check cannot change the status of a replacement code.
-func (s *Store) ObserveRedemptionProgress(ctx context.Context, orderID uint, code, progress string) error {
+func (s *Store) ObserveRedemptionProgress(ctx context.Context, order *procurementdomain.Order, code, progress string) error {
+	if progress != "" && len(progress) <= 64 {
+		observation := s.db.WithContext(ctx).Model(&procurementdomain.Order{}).
+			Where("id = ? AND code_revision = ? AND upstream_order_no = ? AND deleted_at IS NULL", order.ID, order.CodeRevision, order.UpstreamOrderNo).
+			Where("status <> ?", "refunded")
+		switch progress {
+		case "completed", "succeeded", "success":
+		default:
+			observation = observation.Where("COALESCE(observed_progress, '') = ?", order.ObservedProgress)
+		}
+		err := observation.
+			Where("COALESCE(observed_progress, '') <> ?", progress).
+			UpdateColumn("observed_progress", progress).Error
+		if err != nil {
+			return err
+		}
+	}
+	orderID := order.LocalOrderID
 	if code == "" || progress == "" || progress == "unused" {
 		return nil
 	}

@@ -436,6 +436,21 @@ func (r *Store) ListChildren(parentID uint) ([]orderdomain.Order, error) {
 	return orders, nil
 }
 
+// A card may have several procurements. Prefer each observed upstream state,
+// falling back to the delivery snapshot for records not inspected yet.
+const issuedProgressCondition = `EXISTS (
+ SELECT 1 FROM (SELECT 1 AS anchor) one
+ LEFT JOIN procurement_orders po ON po.local_order_id = fulfillments.order_id
+   AND po.deleted_at IS NULL AND po.upstream_order_no <> ''
+ WHERE CASE
+ WHEN fulfillments.type <> 'upstream' THEN 'unsupported'
+ WHEN coalesce(nullif(po.observed_progress,''),fulfillments.redemption_progress) IN ('inactive','unused') THEN 'unused'
+ WHEN coalesce(nullif(po.observed_progress,''),fulfillments.redemption_progress) IN ('success','succeeded','completed') THEN 'completed'
+ WHEN coalesce(nullif(po.observed_progress,''),fulfillments.redemption_progress) IN ('needs_info','needs_action') THEN 'needs_action'
+ WHEN coalesce(nullif(po.observed_progress,''),fulfillments.redemption_progress) IN ('submitted','processing','pending','failed','destroyed')
+ THEN coalesce(nullif(po.observed_progress,''),fulfillments.redemption_progress)
+ ELSE 'unknown' END = ?)`
+
 // ListAdmin 管理端订单列表
 func (r *Store) ListAdmin(filter ordercontract.ListFilter) ([]orderdomain.Order, int64, error) {
 	var orders []orderdomain.Order
@@ -495,12 +510,14 @@ func (r *Store) ListAdmin(filter ordercontract.ListFilter) ([]orderdomain.Order,
 			[]string{constants.OrderStatusDelivered, constants.OrderStatusCompleted}, []string{"", "released"})
 	}
 	if filter.IssuedOnly {
-		// Select parent orders once even when several children have been delivered.
-		query = query.Where(`EXISTS (
-   SELECT 1 FROM fulfillments f JOIN orders issued ON issued.id = f.order_id
-   WHERE f.deleted_at IS NULL AND f.status = ? AND issued.deleted_at IS NULL
-    AND (issued.id = orders.id OR issued.parent_id = orders.id)
-  )`, constants.FulfillmentStatusDelivered)
+		issued := r.db.Table("fulfillments").Select("1").
+			Joins("JOIN orders issued ON issued.id = fulfillments.order_id").
+			Where("fulfillments.deleted_at IS NULL AND fulfillments.status = ? AND issued.deleted_at IS NULL", constants.FulfillmentStatusDelivered).
+			Where("(issued.id = orders.id OR issued.parent_id = orders.id)")
+		if filter.RedemptionProgress != "" {
+			issued = issued.Where(issuedProgressCondition, filter.RedemptionProgress)
+		}
+		query = query.Where("EXISTS (?)", issued)
 	}
 
 	if filter.UserID != 0 {
@@ -567,6 +584,11 @@ func (r *Store) ListAdmin(filter ordercontract.ListFilter) ([]orderdomain.Order,
 	dataQuery := gormutil.ApplyPagination(query.Session(&gorm.Session{}), filter.Page, filter.PageSize)
 	if !filter.SkipRelations {
 		dataQuery = r.withChildren(dataQuery)
+		if filter.IssuedOnly && filter.RedemptionProgress != "" {
+			condition := "fulfillments.deleted_at IS NULL AND fulfillments.status = 'delivered' AND " + issuedProgressCondition
+			dataQuery = dataQuery.Preload("Fulfillment", condition, filter.RedemptionProgress).
+				Preload("Children.Fulfillment", condition, filter.RedemptionProgress)
+		}
 	}
 
 	orderClause := resolveAdminOrderSort(filter.SortBy, filter.SortOrder)

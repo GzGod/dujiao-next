@@ -69,3 +69,7 @@ func TestWithdrawAvailabilityProfileInactive(t *testing.T) {
 		t.Fatalf("unexpected availability: ok=%v reason=%s", ok, reason)
 	}
 }
+
+func (s accountingQueryStoreStub) ProfitByCurrency(uint) ([]resellercontract.ProfitByCurrency, error) {
+	return nil, nil
+}

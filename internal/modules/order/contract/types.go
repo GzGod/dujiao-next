@@ -15,6 +15,7 @@ type ListFilter struct {
 	RiskShadowCandidate    bool
 	PendingExpiredBefore   *time.Time
 	RiskEvaluatedOnly      bool
+	RedemptionProgress     string
 	IssuedOnly             bool
 	Source                 string
 	NeedInvoiceOnly        bool

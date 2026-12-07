@@ -2,6 +2,7 @@ package contract
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -9,7 +10,11 @@ import (
 	"github.com/dujiao-next/internal/shared/jsonmap"
 )
 
+// ErrReleaseBatchUnavailable indicates that a batch was already claimed or refunded.
+var ErrReleaseBatchUnavailable = errors.New("release batch unavailable")
+
 type ListFilter struct {
+	SkipRefundSync  bool
 	AfterSaleState  string
 	ConnectionID    uint
 	Status          string

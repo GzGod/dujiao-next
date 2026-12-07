@@ -153,6 +153,7 @@ export interface AdminFulfillment {
 }
 
 export interface AdminOrder {
+  upgrade?: { current_label: string; target_label: string; supply_price: string; gross_margin: string; progress_status: string }
   risk_hold_status?: string
   payment_risk_evaluated_at?: string
   risk_review_list_kinds?: string[]
@@ -615,6 +616,7 @@ export interface AdminProductMapping {
 
 // --- ProcurementOrder ---
 export interface AdminProcurementOrder {
+  observed_progress?: string
   id: number
   connection_id: number
   local_order_id: number
@@ -877,7 +879,7 @@ export interface AdminResellerProfile {
 }
 
 export interface AdminResellerDomain {
- dns?: { error_code?: string; cname: string; record_name: string; txt_host: string; txt_value: string; status: string; updated_at: string }
+ dns?: { error_code?: string; a?: string; cname: string; record_name: string; txt_host: string; txt_value: string; status: string; updated_at: string }
   id: number
   reseller_id: number
   domain: string

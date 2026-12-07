@@ -151,3 +151,15 @@ func (r *Store) applyAdminResellerProfileFilters(query *gorm.DB, table string, r
 	}
 	return query.Where("("+strings.Join(conditions, " OR ")+")", args...)
 }
+
+// ProfitByCurrency totals the store's posted order earnings and signed refund deductions.
+func (r *Store) ProfitByCurrency(resellerID uint) ([]resellercontract.ProfitByCurrency, error) {
+	var rows []resellercontract.ProfitByCurrency
+	err := r.db.Model(&resellerdomain.LedgerEntry{}).
+		Select("currency, SUM(amount) AS net_profit, SUM(CASE WHEN status = ? THEN amount ELSE 0 END) AS pending_profit", resellerdomain.LedgerStatusPendingConfirm).
+		Where("reseller_id = ? AND deleted_at IS NULL AND type IN ? AND status IN ?", resellerID,
+			[]string{resellerdomain.LedgerTypeOrderProfit, resellerdomain.LedgerTypeRefundDeduct},
+			[]string{resellerdomain.LedgerStatusPendingConfirm, resellerdomain.LedgerStatusAvailable, resellerdomain.LedgerStatusLocked, resellerdomain.LedgerStatusWithdrawn}).
+		Group("currency").Order("currency").Scan(&rows).Error
+	return rows, err
+}

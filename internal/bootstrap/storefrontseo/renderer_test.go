@@ -158,9 +158,18 @@ func TestPublicProjectionSupportsHeadWithoutForwardingBody(t *testing.T) {
 	}
 }
 
-func TestMainSiteOnlySkipsResellerCatalog(t *testing.T) {
+func TestProjectionPreservesResellerContextOnConfigFailure(t *testing.T) {
 	calls := 0
-	read := func(c *gin.Context) { calls++; c.JSON(200, gin.H{"status_code": 500}) }
+	read := func(c *gin.Context) {
+		calls++
+		if calls == 2 {
+			tenant := reseller.TenantOrMain(c.Request.Context())
+			if tenant.ResellerID == nil || *tenant.ResellerID != 7 {
+				t.Fatal("reseller configuration read lost tenant")
+			}
+		}
+		c.JSON(200, gin.H{"status_code": 500})
+	}
 	render := MainSiteOnly(New(read, read, read, read))
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest("GET", "/", nil)
@@ -169,7 +178,7 @@ func TestMainSiteOnlySkipsResellerCatalog(t *testing.T) {
 	}
 	c.Request = c.Request.WithContext(reseller.WithTenantContext(c.Request.Context(), reseller.ResellerTenantContext("sub.test", 7, 9, "sub.test")))
 	page, err := render(c)
-	if page != nil || err != nil || calls != 1 {
-		t.Fatal("reseller must load the SPA without reading the main catalog")
+	if page != nil || err == nil || calls != 2 {
+		t.Fatal("reseller config failure must stop rendering before catalog access")
 	}
 }

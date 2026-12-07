@@ -36,6 +36,7 @@ type OrderListFilter struct {
 	RiskHoldStatus      string
 	RiskShadowCandidate bool
 	RiskEvaluatedOnly   bool
+	RedemptionProgress  string
 	IssuedOnly          bool
 	Source              string
 	NeedInvoiceOnly     bool
@@ -87,7 +88,35 @@ type PaymentChannelDirectory interface {
 }
 
 // AdminHandler 处理后台订单 HTTP。
+type UpgradeSummary struct {
+	LocalOrderID   uint            `json:"-"`
+	CurrentLabel   string          `json:"current_label"`
+	TargetLabel    string          `json:"target_label"`
+	ProgressStatus string          `json:"progress_status"`
+	SupplyPrice    decimal.Decimal `json:"supply_price"`
+	GrossMargin    string          `json:"gross_margin"`
+}
+type UpgradeLookup func([]uint) (map[uint]*UpgradeSummary, error)
+
+func (h *AdminHandler) WithUpgrades(lookup UpgradeLookup) *AdminHandler {
+	h.upgrades = lookup
+	return h
+}
+func (h *AdminHandler) upgradeRows(orders []orderdomain.Order) (map[uint]*UpgradeSummary, error) {
+	var ids []uint
+	for _, o := range orders {
+		if strings.HasPrefix(o.OrderNo, "UPG") {
+			ids = append(ids, o.ID)
+		}
+	}
+	if len(ids) == 0 || h.upgrades == nil {
+		return nil, nil
+	}
+	return h.upgrades(ids)
+}
+
 type AdminHandler struct {
+	upgrades   UpgradeLookup
 	orders     OrderQuery
 	users      UserDirectory
 	coupons    CouponLookup
@@ -119,6 +148,7 @@ func NewAdminHandler(
 
 // AdminOrderListItem 管理端订单列表返回
 type AdminOrderListItem struct {
+	Upgrade *UpgradeSummary `json:"upgrade,omitempty"`
 	orderdomain.Order
 	UserEmail          string `json:"user_email,omitempty"`
 	UserDisplayName    string `json:"user_display_name,omitempty"`
@@ -137,6 +167,7 @@ type AdminOrderPaymentItem struct {
 
 // AdminOrderDetail 管理端订单详情返回
 type AdminOrderDetail struct {
+	Upgrade                *UpgradeSummary        `json:"upgrade,omitempty"`
 	QRSaveEmail            string                 `json:"qr_save_email,omitempty"`
 	RiskReviewListKinds    []string               `json:"risk_review_list_kinds,omitempty"`
 	PaymentRiskEvaluatedAt *time.Time             `json:"payment_risk_evaluated_at,omitempty"`
@@ -187,6 +218,7 @@ func (h *AdminHandler) AdminListOrders(c *gin.Context) {
 		RiskHoldStatus:      riskStatus,
 		RiskShadowCandidate: ginutil.IsSuperAdmin(c) && c.Query("risk_shadow_candidate") == "true",
 		RiskEvaluatedOnly:   ginutil.IsSuperAdmin(c) && c.Query("risk_evaluated_only") == "true",
+		RedemptionProgress:  c.Query("redemption_progress"),
 		IssuedOnly:          c.Query("issued_only") == "true",
 		Source:              source,
 		NeedInvoiceOnly:     c.Query("need_invoice") == "true",
@@ -233,6 +265,11 @@ func (h *AdminHandler) AdminListOrders(c *gin.Context) {
 		}
 	}
 
+	upgrades, err := h.upgradeRows(orders)
+	if err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.order_fetch_failed", err)
+		return
+	}
 	items := make([]AdminOrderListItem, 0, len(orders))
 	isSuper := ginutil.IsSuperAdmin(c)
 	for _, order := range orders {
@@ -269,9 +306,15 @@ func (h *AdminHandler) AdminListOrders(c *gin.Context) {
 				costTotal = costTotal.Add(it.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(it.Quantity))))
 			}
 		}
+		if u := upgrades[order.ID]; u != nil {
+			costTotal = u.SupplyPrice
+		}
 		costTotal = costTotal.Round(2)
 		myProfit := order.TotalAmount.Decimal.Sub(costTotal).Sub(order.ResellerProfitAmount.Decimal).Round(2)
-		row := AdminOrderListItem{
+		if u := upgrades[order.ID]; u != nil {
+			u.GrossMargin = myProfit.StringFixed(2)
+		}
+		row := AdminOrderListItem{Upgrade: upgrades[order.ID],
 			Order:              order,
 			UserEmail:          email,
 			UserDisplayName:    displayName,
@@ -422,7 +465,15 @@ func (h *AdminHandler) AdminGetOrder(c *gin.Context) {
 	}
 
 	order.TruncateFulfillmentPayload()
-	detail := AdminOrderDetail{
+	upgrades, err := h.upgradeRows([]orderdomain.Order{*order})
+	if err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.order_fetch_failed", err)
+		return
+	}
+	if u := upgrades[order.ID]; u != nil {
+		u.GrossMargin = order.TotalAmount.Decimal.Sub(u.SupplyPrice).Sub(order.ResellerProfitAmount.Decimal).StringFixed(2)
+	}
+	detail := AdminOrderDetail{Upgrade: upgrades[order.ID],
 		Order:           *order,
 		UserEmail:       email,
 		UserDisplayName: displayName,

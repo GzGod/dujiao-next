@@ -38,6 +38,7 @@ func (c *Consumer) Register(mux *asynq.ServeMux) {
 		logger.Debugw("worker_register_skip_nil", "consumer_nil", c == nil, "mux_nil", mux == nil)
 		return
 	}
+	mux.HandleFunc(queue.TaskResellerApprovalEmail, withPanicRecovery(queue.TaskResellerApprovalEmail, c.handleResellerApprovalEmail))
 	mux.HandleFunc(queue.TaskOrderStatusEmail, withPanicRecovery(queue.TaskOrderStatusEmail, c.handleOrderStatusEmail))
 	mux.HandleFunc(queue.TaskOrderAutoFulfill, withPanicRecovery(queue.TaskOrderAutoFulfill, c.handleOrderAutoFulfill))
 	mux.HandleFunc(queue.TaskOrderTimeoutCancel, withPanicRecovery(queue.TaskOrderTimeoutCancel, c.handleOrderTimeoutCancel))

@@ -10,7 +10,6 @@ import (
 	"github.com/dujiao-next/internal/logger"
 	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
 	procurementdomain "github.com/dujiao-next/internal/modules/procurement/domain"
-	"github.com/dujiao-next/internal/modules/procurement/infrastructure/gormstore"
 )
 
 type redemptionAliasStore interface {
@@ -77,7 +76,7 @@ func (s *Service) tryReuseReleasedBatch(
 		}
 		alias, err := aliasStore.ClaimReleasedBatchAlias(batch.ID, rawCode, localOrder.ID)
 		if err != nil {
-			if errors.Is(err, gormstore.ErrReleaseBatchUnavailable) {
+			if errors.Is(err, procurementcontract.ErrReleaseBatchUnavailable) {
 				continue
 			}
 			logger.Warnw("procurement_reuse_claim_failed",
@@ -96,6 +95,7 @@ func (s *Service) tryReuseReleasedBatch(
 			DeliveredAt: &now,
 		}
 		updates := map[string]interface{}{
+			"observed_progress": "",
 			"upstream_order_no": batch.UpstreamOrderNo,
 			"upstream_amount":   "0",
 			"upstream_currency": "CNY",

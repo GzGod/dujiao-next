@@ -2,6 +2,7 @@
 import { onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RefreshCw } from 'lucide-vue-next'
+import { isCompletedRedemption } from '@/utils/issuedCards'
 import { adminAPI } from '@/api/admin'
 import type { AdminOrder, AdminProcurementOrder } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -42,10 +43,13 @@ async function refresh() {
   try {
     const orders = props.order.children?.length ? props.order.children : [props.order]
     const lists = await Promise.all(orders.map(async order => {
-      const response = await adminAPI.getProcurementOrders({ order_no: order.order_no, page_size: 100 })
+      const response = await adminAPI.getProcurementOrders({ order_no: order.order_no, page_size: 100, progress_only: true })
       return (response.data.data || []) as AdminProcurementOrder[]
     }))
     const results = await Promise.all(lists.flat().filter(p => p.upstream_order_no).map(async p => {
+      if (isCompletedRedemption(p.observed_progress)) {
+        return { id: p.id, orderNo: p.local_order_no, status: 'completed', reason: '', error: false }
+      }
       try {
         const response = await adminAPI.getProcurementRedemption(p.id)
         const d = response.data.data as any

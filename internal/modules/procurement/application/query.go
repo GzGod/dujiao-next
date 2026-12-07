@@ -42,7 +42,9 @@ func (s *Service) List(filter procurementcontract.ListFilter) ([]procurementdoma
 		return nil, 0, err
 	}
 	s.fillParentOrderNos(orders)
-	s.fillUpstreamRefundRecordsForProcurementOrders(orders)
+	if !filter.SkipRefundSync {
+		s.fillUpstreamRefundRecordsForProcurementOrders(orders)
+	}
 	return orders, total, nil
 }
 

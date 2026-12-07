@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminFulfillment, AdminOrder } from '@/api/types'
-import { fulfillmentContent, issuedCardRecords } from './issuedCards'
+import { fulfillmentContent, issuedCardRecords, isCompletedRedemption } from './issuedCards'
 
 const delivery = (id: number, extra: Partial<AdminFulfillment> = {}) => ({ id, status: 'delivered', type: 'upstream', payload: `fixture-code-${id}`, ...extra }) as AdminFulfillment
 const order = (id: number, extra: Partial<AdminOrder> = {}) => ({ id, order_no: `TEST-${id}`, ...extra }) as AdminOrder
@@ -39,4 +39,9 @@ describe('fulfillmentContent', () => {
     expect(fulfillmentContent(delivery(1, {payload:'sent-code', delivery_data:{note:'older note'}}))).toBe('sent-code')
     expect(fulfillmentContent(delivery(1, {payload:''}))).toBe('')
   })
+})
+
+it('only reuses a confirmed successful redemption', () => {
+  for (const value of ['completed', 'success', 'succeeded']) expect(isCompletedRedemption(value)).toBe(true)
+  for (const value of [undefined, 'delivered', 'failed', 'processing', 'unused']) expect(isCompletedRedemption(value)).toBe(false)
 })

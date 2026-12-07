@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { upgradeStatus } from '@/utils/upgradeStatus'
 import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import OrderRedemptionProgress from './OrderRedemptionProgress.vue'
@@ -1064,7 +1065,13 @@ watch(
 
           <div class="rounded-xl border border-border bg-muted/20 p-4">
             <h3 class="text-sm font-semibold text-foreground mb-3">{{ t('orderDetail.itemsTitle') }}</h3>
-            <div v-if="selectedOrder.items && selectedOrder.items.length" class="space-y-3">
+            <div v-if="selectedOrder.upgrade" class="space-y-2 text-sm">
+              <p>GPT 套餐升级 · {{ selectedOrder.upgrade.current_label }} → {{ selectedOrder.upgrade.target_label }}</p>
+              <p>办理状态 · {{ upgradeStatus(selectedOrder.upgrade.progress_status) }}</p>
+              <p>上游报价成本 · {{ formatMoney(selectedOrder.upgrade.supply_price, selectedOrder.currency) }}</p>
+              <p>订单毛利（退款及手续费前） · {{ formatMoney(selectedOrder.upgrade.gross_margin, selectedOrder.currency) }}</p>
+            </div>
+            <div v-else-if="selectedOrder.items && selectedOrder.items.length" class="space-y-3">
               <div v-for="item in selectedOrder.items" :key="item.id" class="flex flex-col gap-3 border-b border-border/60 pb-3 text-sm text-muted-foreground">
                 <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                   <div class="min-w-0">

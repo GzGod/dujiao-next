@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { upgradeStatus } from '@/utils/upgradeStatus'
 import { manualFulfillmentTargets } from '@/utils/manualFulfillment'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
@@ -31,6 +32,8 @@ import { adminUrl } from '@/utils/adminBase'
 
 const auth = useAdminAuthStore()
 const riskFilter = ref<"all" | "pending_review" | "shadow" | "evaluated" | "released" | "rejected">("all")
+const progressFilter = ref('__all__')
+const progressOptions = ['unused', 'pending', 'submitted', 'processing', 'needs_action', 'completed', 'failed', 'destroyed', 'unknown', 'unsupported']
 const sourceFilter = ref<'all' | 'main' | 'reseller'>('all')
 const invoiceOnly = ref(false)
 const showMoreFilters = ref(false)
@@ -177,6 +180,7 @@ const fetchOrders = async (page = 1, options: ListFetchOptions = {}) => {
     const response = await adminAPI.getOrders({
       page,
       page_size: pagination.value.page_size,
+      redemption_progress: view.value === 'issued' ? normalizeFilterValue(progressFilter.value) || undefined : undefined,
       issued_only: view.value === 'issued' ? true : undefined,
       source: sourceFilter.value !== 'all' ? sourceFilter.value : undefined,
       need_invoice: invoiceOnly.value ? true : undefined,
@@ -375,6 +379,13 @@ watch(
     <template v-else>
     <div class="rounded-xl border border-border bg-card p-4 shadow-sm">
       <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <Select v-if="view === 'issued'" v-model="progressFilter" @update:modelValue="handleSearch">
+          <SelectTrigger class="w-52" :aria-label="t('redemption.title')"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">{{ t('issuedCards.allProgress') }}</SelectItem>
+            <SelectItem v-for="status in progressOptions" :key="status" :value="status">{{ t(status === 'unsupported' ? 'issuedCards.unsupported' : 'redemption.' + status) }}</SelectItem>
+          </SelectContent>
+        </Select>
         <Select v-if="auth.isSuper && view === 'orders'" v-model="riskFilter" @update:modelValue="debouncedSearch">
           <SelectTrigger class="w-full sm:w-48" :aria-label="t('admin.orders.riskTitle')"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -481,7 +492,7 @@ watch(
     </div>
 
     <div class="rounded-xl border border-border bg-card overflow-x-auto relative">
-      <IssuedCardsTable v-if="view === 'issued'" :orders="orders" :loading="loading" @view="openDetail" />
+      <IssuedCardsTable :progress-filter="progressFilter" @progress-changed="refresh" v-if="view === 'issued'" :orders="orders" :loading="loading" @view="openDetail" />
       <Table v-else class="min-w-[960px]">
         <TableHeader class="bg-muted/40 text-xs uppercase text-muted-foreground">
           <TableRow>
@@ -525,7 +536,8 @@ watch(
               </div>
             </TableCell>
             <TableCell class="min-w-[170px] px-3 py-3 align-top">
-              <div v-if="order.items && order.items.length > 0" class="space-y-1">
+              <div v-if="order.upgrade" class="text-xs">GPT 套餐升级 · {{ order.upgrade.current_label }} → {{ order.upgrade.target_label }}<div class="text-muted-foreground">{{ upgradeStatus(order.upgrade.progress_status) }}</div></div>
+              <div v-else-if="order.items && order.items.length > 0" class="space-y-1">
                 <div v-for="item in order.items" :key="item.id" class="text-xs leading-snug">
                   <span class="text-foreground">{{ getLocalizedText(item.title) || '-' }}</span>
                   <span v-if="itemSkuLabel(item)" class="ml-1 text-muted-foreground">({{ itemSkuLabel(item) }})</span>

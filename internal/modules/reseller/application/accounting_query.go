@@ -76,9 +76,14 @@ func (s *AccountingQueryService) GetUserFinanceDashboard(userID uint) (resellerc
 	if err != nil {
 		return resellercontract.UserFinanceDashboard{}, err
 	}
+	profit, err := s.store.ProfitByCurrency(profile.ID)
+	if err != nil {
+		return resellercontract.UserFinanceDashboard{}, err
+	}
 	withdrawEnabled, withdrawDisabledReason := WithdrawAvailability(profile)
 	return resellercontract.UserFinanceDashboard{
 		Opened:                 true,
+		Profit:                 profit,
 		Profile:                profile,
 		Balances:               balances,
 		WithdrawEnabled:        withdrawEnabled,

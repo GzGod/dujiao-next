@@ -399,6 +399,7 @@ export interface ResellerWithdrawData {
 }
 
 export interface ResellerDashboardData {
+    profit?: { currency: string; net_profit: string; pending_profit: string }[] | null
     opened: boolean
     profile?: ResellerProfileSummaryData
     balances?: ResellerBalanceData[]

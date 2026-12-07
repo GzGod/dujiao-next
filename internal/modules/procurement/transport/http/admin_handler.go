@@ -37,7 +37,7 @@ func NewAdminHandler(service Service) *AdminHandler {
 func (h *AdminHandler) GetProcurementOrders(c *gin.Context) {
 	page, pageSize := ginutil.ParsePagination(c)
 
-	filter := procurementcontract.ListFilter{Page: page, PageSize: pageSize, AfterSaleState: strings.TrimSpace(c.Query("after_sale_state"))}
+	filter := procurementcontract.ListFilter{SkipRefundSync: c.Query("progress_only") == "true", Page: page, PageSize: pageSize, AfterSaleState: strings.TrimSpace(c.Query("after_sale_state"))}
 	if connID := strings.TrimSpace(c.Query("connection_id")); connID != "" {
 		if id, err := ginutil.ParseQueryUint(connID, false); err == nil {
 			filter.ConnectionID = id
