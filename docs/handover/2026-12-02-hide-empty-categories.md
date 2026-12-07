@@ -85,3 +85,5 @@ ssh root@166.88.97.164 'rm -f /etc/systemd/system/aishop-live.service.d/97-hide-
 
 ### 2026-12-07 · 分站账务与发布检查
 支付回调的幂等、邮箱修正测试合并入 webhook 测试文件，保留所有测试函数及全局文件预算。职责断言对齐现役的回调引用绑定、原码复用、事务交付、分站通知与上游入口，并明确检查对应文件的函数。架构包及支付应用测试通过。发布前在候选检出运行全套验证。
+
+生产验收：运行版本 ca0fb7a，Go 全库测试、vet、采购强制重跑、fullstack 嵌入资源测试、两个前端的测试和构建全部通过。增加可空的 procurement_orders.observed_progress。主站及分站共用服务 aishop-live 健康，公网财务页入口、工作台与财务页 JS 和本次构建逐字节一致，匿名财务请求返回业务 401。对 51 个活跃分站在生产库只读事务执行财务 handler，逐站逐币种对比独立流水加总，7 家有流水，净利润合计 268.88 CNY，待结算 265.88 CNY，差异 0。采购 239–241、对应本地订单和有效交付记录均正常。未使用分销商密码登录。回滚时移除 zzzz-reseller-ca0fb7a.conf 并 daemon-reload、重启 aishop-live，恢复原 aishop-admin-reason；可空进度列兼容原版本。
