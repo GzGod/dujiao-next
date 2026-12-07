@@ -217,8 +217,8 @@ func registerStorefrontRoutes(
 	{
 		userauthtransport.RegisterUserProfileRoutes(user, userProfileHandler)
 		herosms.RegisterUserRoutes(user, c)
-	gptupgrade.RegisterUserRoutes(user, c)
-	gptupgrade.RegisterPublicRoutes(storefront, c)
+		gptupgrade.RegisterUserRoutes(user, c)
+		gptupgrade.RegisterPublicRoutes(storefront, c)
 		auditlogtransport.RegisterUserRoutes(user, userAuditLogHandler)
 		userauthtransport.RegisterUserPasswordRoutes(user, userPasswordHandler)
 		userauthtransport.RegisterUserTelegramRoutes(user, userTelegramHandler)

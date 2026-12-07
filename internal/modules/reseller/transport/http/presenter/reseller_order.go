@@ -39,8 +39,8 @@ type ResellerOrderItemResp struct {
 
 type ResellerOrderDetailResp struct {
 	ResellerOrderResp
-	Items      []ResellerOrderItemResp         `json:"items"`
-	Deliveries []resellermodule.DeliveryInfo   `json:"deliveries"`
+	Items      []ResellerOrderItemResp       `json:"items"`
+	Deliveries []resellermodule.DeliveryInfo `json:"deliveries"`
 }
 
 type ResellerOrderStatsResp struct {
