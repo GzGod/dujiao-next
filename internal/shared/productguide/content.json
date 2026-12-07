@@ -782,7 +782,7 @@
       "kind": "claude",
       "locales": {
         "zh-CN": {
-          "summary": "Claude Max 5X 美区独立成品号，不带 IP，商品标注免 KYC、质保首次登录。付款后联系 TG 人工交付，无需 GPT 核销。",
+          "summary": "Claude Max 5X 越南区独立成品号，不带 IP，商品标注免 KYC、质保首次登录。付款后联系 TG 人工交付，无需 GPT 核销。",
           "suitable": "需要独立 Claude Max 5X 成品号，且已确认不需要商品附带 IP 选项、能够自行准备适用使用环境的用户。",
           "checks": [
             "当前选项是不带 IP；与另一款商品分开销售，付款前核对商品名。",
@@ -814,7 +814,7 @@
           ]
         },
         "zh-TW": {
-          "summary": "Claude Max 5X 美區獨立成品號，不帶 IP，商品標注免 KYC、質保首次登入。付款後聯繫 TG 人工交付，無需 GPT 核銷。",
+          "summary": "Claude Max 5X 越南區獨立成品號，不帶 IP，商品標注免 KYC、質保首次登入。付款後聯繫 TG 人工交付，無需 GPT 核銷。",
           "suitable": "需要獨立 Claude Max 5X 成品號，且已確認不需要商品附帶 IP 選項、能夠自行準備適用使用環境的用戶。",
           "checks": [
             "當前選項是不帶 IP；與另一款商品分開銷售，付款前核對商品名。",
@@ -836,7 +836,7 @@
       "kind": "claude",
       "locales": {
         "zh-CN": {
-          "summary": "Claude Max 5X 美区独立成品号，带 IP，商品标注免 KYC、质保首次登录。付款后联系 TG 人工交付，无需 GPT 核销。",
+          "summary": "Claude Max 5X 越南区独立成品号，带 IP，商品标注免 KYC、质保首次登录。付款后联系 TG 人工交付，无需 GPT 核销。",
           "suitable": "需要独立 Claude Max 5X 成品号，并希望同时购买商品所标注 IP 选项的用户。",
           "checks": [
             "当前选项是带 IP；与另一款商品分开销售，付款前核对商品名。",
@@ -868,7 +868,7 @@
           ]
         },
         "zh-TW": {
-          "summary": "Claude Max 5X 美區獨立成品號，帶 IP，商品標注免 KYC、質保首次登入。付款後聯繫 TG 人工交付，無需 GPT 核銷。",
+          "summary": "Claude Max 5X 越南區獨立成品號，帶 IP，商品標注免 KYC、質保首次登入。付款後聯繫 TG 人工交付，無需 GPT 核銷。",
           "suitable": "需要獨立 Claude Max 5X 成品號，並希望同時購買商品所標注 IP 選項的用戶。",
           "checks": [
             "當前選項是帶 IP；與另一款商品分開銷售，付款前核對商品名。",
