@@ -414,7 +414,7 @@ const { getLocalizedText, siteCurrency } = useLocalized()
 const title = computed(() => getLocalizedText(props.product?.title) || '')
 const brand = computed(() => detectAiBrand(props.product))
 const brandLabel = computed(() => (brand.value === 'openai' ? 'OPENAI' : brand.value === 'grok' ? 'xAI' : getLocalizedText(props.product?.category?.name) || ''))
-const logo = computed(() => productArtworkUrl(props.product) || brandLogoUrl(brand.value) || getFirstImageUrl(props.product?.images))
+const logo = computed(() => getFirstImageUrl(props.product?.images) || productArtworkUrl(props.product) || brandLogoUrl(brand.value))
 // 只用商品自带的简介；没有就用通用的交付说明，不编卖点
 const soldOut = computed(() => Boolean(props.product?.is_sold_out || props.product?.stock_status === 'out_of_stock'))
 const stockText = computed(() => (soldOut.value ? t('xg.stock.out') : t('xg.stock.in')))
