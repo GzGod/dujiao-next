@@ -49,6 +49,9 @@
           <a v-for="link in footerLinks" :key="link.name" :href="link.url || undefined" target="_blank" rel="noopener noreferrer">{{ link.name }}</a>
         </span>
       </div>
+      <div class="x-container" style="padding:0 0 24px;font-size:12px;line-height:1.6;opacity:.55">
+        Independent third-party recharge and account service. Not affiliated with, endorsed by, or sponsored by OpenAI, Anthropic, or Google. All product names and trademarks belong to their respective owners.
+      </div>
     </footer>
   </div>
 </template>

@@ -131,11 +131,8 @@ const passCard = computed(() => {
   return { theme: 'slate', eyebrow: (brandLabel.value || 'AI').toUpperCase(), label: '会员卡' }
 })
 
-const passLogo = computed(() => {
-  if (passCard.value.theme === 'claude') return '/images/brands/claude.svg'
-  if (gptTier.value || passCard.value.eyebrow === 'OPENAI') return '/images/brands/openai.svg'
-  return logo.value
-})
+// Compliance: avoid rendering third-party registered trademark SVG logos on storefront cards.
+const passLogo = computed(() => '')
 
 const cardTags = computed<Array<{ text: string; accent?: boolean }>>(() => {
   const s = title.value
