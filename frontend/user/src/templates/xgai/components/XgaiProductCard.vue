@@ -508,8 +508,8 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
   color: var(--x-ink);
   font-weight: 700;
 }
-.xpc__icon img { width: 28px; height: 28px; object-fit: contain; }
-.xpc__icon--artwork img { width: 100%; height: 100%; object-fit: cover; }
+.xpc__icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.xpc__icon--artwork img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .xpc__icon--grok { background: #111; }
 .xpc__icon--grok img { filter: invert(1); }
 .xpc__name {
@@ -678,6 +678,7 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
   width: 28px;
   height: 28px;
   border-radius: 9px;
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
   display: grid;
@@ -685,10 +686,10 @@ const official = computed(() => (symbol.value === '¥' ? compareWithOfficial(tit
   flex-shrink: 0;
 }
 .xpc__pass-emblem img {
-  width: 16px;
-  height: 16px;
-  object-fit: contain;
-  opacity: 0.92;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .xpc__pass-emblem span {
   font-size: 11px;
