@@ -131,13 +131,8 @@ const passCard = computed(() => {
   return { theme: 'slate', eyebrow: (brandLabel.value || 'AI').toUpperCase(), label: '会员卡' }
 })
 
-// Compliance: use custom original emblems instead of third-party registered trademark SVGs.
-const passLogo = computed(() => {
-  if (passCard.value.theme === 'claude') return '/images/brands/custom-claude-emblem.jpg'
-  if (passCard.value.theme === 'gemini') return '/images/brands/custom-gemini-emblem.jpg'
-  if (gptTier.value || passCard.value.eyebrow === 'OPENAI') return '/images/brands/custom-gpt-emblem.jpg'
-  return logo.value
-})
+// Always keep mini pass card emblem 100% synced with the product's main card & admin logo.
+const passLogo = computed(() => logo.value)
 
 const cardTags = computed<Array<{ text: string; accent?: boolean }>>(() => {
   const s = title.value
