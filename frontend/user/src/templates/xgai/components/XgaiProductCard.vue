@@ -131,8 +131,13 @@ const passCard = computed(() => {
   return { theme: 'slate', eyebrow: (brandLabel.value || 'AI').toUpperCase(), label: '会员卡' }
 })
 
-// Compliance: avoid rendering third-party registered trademark SVG logos on storefront cards.
-const passLogo = computed(() => '')
+// Compliance: use custom original emblems instead of third-party registered trademark SVGs.
+const passLogo = computed(() => {
+  if (passCard.value.theme === 'claude') return '/images/brands/custom-claude-emblem.jpg'
+  if (passCard.value.theme === 'gemini') return '/images/brands/custom-gemini-emblem.jpg'
+  if (gptTier.value || passCard.value.eyebrow === 'OPENAI') return '/images/brands/custom-gpt-emblem.jpg'
+  return logo.value
+})
 
 const cardTags = computed<Array<{ text: string; accent?: boolean }>>(() => {
   const s = title.value
