@@ -81,8 +81,7 @@
                   :src="productImage"
                   :alt="productTitle"
                   @error="productImageFailed = true"
-                  class="w-full h-full"
-                  :class="aiBrand.productArtworkUrl(product) ? 'object-cover' : 'object-contain p-2'"
+                  class="w-full h-full object-cover"
                 />
                 <div v-else class="w-full h-full flex items-center justify-center bg-muted">
                   <ImageIcon class="w-7 h-7 text-muted-foreground" :stroke-width="1.5" />
@@ -557,15 +556,15 @@ const productImageFailed = ref(false)
 const productImage = computed(() => {
   const p = product.value
   if (!p) return ''
+  if (p.images) {
+    const url = getFirstImageUrl(p.images)
+    if (url) return url
+  }
   const artwork = aiBrand.productArtworkUrl(p)
   if (artwork) return artwork
   const brandLogo = aiBrand.brandLogoUrl(aiBrand.detectAiBrand(p))
   if (brandLogo) return brandLogo
   if (/claude|anthropic/i.test([getLocalizedText(p.title), p.slug].join(' '))) return '/images/brands/claude.svg'
-  if (p.images) {
-    const url = getFirstImageUrl(p.images)
-    if (url) return url
-  }
   if (p.category?.icon) return getImageUrl(p.category.icon)
   // 降级：根据标题推断 AI 品牌图标
   const { detectAiBrand, brandLogoUrl } = aiBrand

@@ -313,7 +313,7 @@ const decisionGuide = computed(() => getProductGuide(product.value?.slug, locale
 const guideLabels = computed(() => productGuideLabels(locale.value))
 const title = computed(() => getLocalizedText(product.value?.title) || '')
 const brand = computed(() => detectAiBrand(product.value))
-const brandLogo = computed(() => productArtworkUrl(product.value) || brandLogoUrl(brand.value))
+const brandLogo = computed(() => currentImage.value || productArtworkUrl(product.value) || brandLogoUrl(brand.value))
 const brandLine = computed(() => {
   if (brand.value === 'openai') return 'OPENAI · CHATGPT'
   if (brand.value === 'grok') return 'xAI · GROK'

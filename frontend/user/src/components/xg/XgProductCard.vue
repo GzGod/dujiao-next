@@ -49,7 +49,7 @@ const logoFailed = ref(false)
 
 const title = computed(() => getLocalizedText(props.product?.title) || '')
 // 图标统一用 AI 品牌 logo（GPT → OpenAI，Grok → Grok），识别不出品牌时才用商品自带图片
-const logo = computed(() => brandLogoUrl(detectAiBrand(props.product)) || getFirstImageUrl(props.product?.images))
+const logo = computed(() => getFirstImageUrl(props.product?.images) || brandLogoUrl(detectAiBrand(props.product)))
 const soldOut = computed(() => Boolean(props.product?.is_sold_out || props.product?.stock_status === 'out_of_stock'))
 const symbol = computed(() => (String(siteCurrency.value || 'CNY').toUpperCase() === 'CNY' ? '¥' : `${siteCurrency.value} `))
 
