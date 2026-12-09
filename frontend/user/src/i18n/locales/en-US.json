@@ -273,6 +273,7 @@
     "addCartLimitExceededWithCart": "This product can be purchased up to {count} per order ({cartCount} already in cart)"
   },
   "quickBuy": {
+    "seatRange": "Choose {min}–{max} seats per order · {count} selected",
     "exitTitle": "Leave checkout?",
     "exitMessage": "Closing leaves this purchase flow. Unsubmitted information may need to be entered again.",
     "exitPaymentMessage": "Your order is saved. Leaving does not cancel or refund it. Use order lookup to continue payment or view delivery. Do not pay twice.",

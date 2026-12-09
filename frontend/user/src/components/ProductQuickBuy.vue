@@ -114,7 +114,10 @@
 
                 <!-- Price -->
                 <div class="mt-auto pt-1">
-                  <template v-if="selectedSku && hasSelectedSkuWholesalePrice">
+                  <template v-if="mixedSeats && sortedSeats.length">
+                    <span class="font-semibold text-primary">{{ formatPrice(sortedSeats[0].price_amount, siteCurrency) }} – {{ formatPrice(sortedSeats[sortedSeats.length - 1].price_amount, siteCurrency) }}</span>
+                  </template>
+                  <template v-else-if="selectedSku && hasSelectedSkuWholesalePrice">
                     <span
                       class="text-lg md:text-xl font-bold"
                       :class="selectedSkuWholesaleFinalIsMember ? 'text-amber-600 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-400'"
@@ -258,16 +261,7 @@
             </div>
 
             <!-- SKU Selection -->
-            <div v-if="mixedSeats" class="mb-4 space-y-2">
-              <label v-for="sku in activeSkus" :key="sku.id" class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
-                <span>{{ skuDisplayText(sku) }} · {{ formatPrice(sku.price_amount, siteCurrency) }}</span>
-                <input type="number" min="0" :max="seatLimit(sku)" step="1" class="w-16 rounded border bg-background px-2 py-1"
-                  :disabled="checkoutBusy || paymentCreated || !isSkuPurchasable(sku)" :value="seatCounts[sku.id] || 0"
-                  @input="setSeatCount(sku, $event)" />
-              </label>
-              <p class="text-xs text-muted-foreground">{{ t('cart.minPurchaseNotMet', { count: effectiveMin }) }}</p>
-            </div>
-            <div v-else-if="activeSkus.length > 1" class="mb-4">
+            <div v-if="!mixedSeats && activeSkus.length > 1" class="mb-4">
               <div class="mb-2 text-xs font-medium text-muted-foreground">
                 {{ t('quickBuy.selectSku') }}
               </div>
@@ -320,7 +314,18 @@
             </p>
             </div>
             <GptUpgradePanel v-if="isGptUpgrade" v-show="!loginVisible" @login="loginVisible = true" />
-            <XgaiCheckout v-show="!loginVisible" @login="loginVisible = true" v-else-if="inlineCheckout && canPurchase && !requiresLogin && buyNowStore.hasItem" embedded @busy="checkoutBusy = $event" @payment="paymentCreated = $event">
+            <XgaiCheckout v-show="!loginVisible" @login="loginVisible = true" v-else-if="inlineCheckout && canPurchase && !requiresLogin && (mixedSeats || buyNowStore.hasItem)" embedded @busy="checkoutBusy = $event" @payment="paymentCreated = $event">
+              <template v-if="mixedSeats" #selection>
+                <fieldset class="mb-4 space-y-2" :disabled="checkoutBusy || paymentCreated">
+                  <legend class="mb-2 font-semibold">{{ t('quickBuy.selectSku') }}</legend>
+                  <p class="text-xs text-muted-foreground">{{ t('quickBuy.seatRange', { min: effectiveMin, max: product.max_purchase_quantity, count: totalSeats }) }}</p>
+                  <label v-for="sku in sortedSeats" :key="sku.id" class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
+                    <span>{{ skuDisplayText(sku) }}<br><strong>{{ formatPrice(sku.price_amount, siteCurrency) }}</strong></span>
+                    <input type="number" min="0" :max="seatLimit(sku)" step="1" class="w-16 rounded border bg-background px-2 py-1"
+                      :disabled="!isSkuPurchasable(sku)" :value="seatCounts[sku.id] || 0" @input="setSeatCount(sku, $event)" />
+                  </label>
+                </fieldset>
+              </template>
               <template #quantity>
             <!-- Quantity -->
             <div v-if="inlineCheckout && !mixedSeats" class="mb-4 flex items-center gap-3" :class="{ 'quick-buy-checkout__quantity': inlineCheckout }">
@@ -538,7 +543,9 @@ let previousOverflow: string | undefined
 const selectedSkuId = ref(0)
 const mixedSeats = computed(() => props.inlineCheckout && product.value?.slug === 'claude-team-seats-monthly')
 const seatCounts = ref<Record<number, number>>({})
-const seatLimit = (sku: any) => isSkuPurchasable(sku) ? Math.min(100, skuAvailableStock(sku) ?? 100) : 0
+const totalSeats = computed(() => Object.values(seatCounts.value).reduce((sum, n) => sum + n, 0))
+const sortedSeats = computed(() => [...activeSkus.value].sort((a, b) => Number(a.price_amount) - Number(b.price_amount)))
+const seatLimit = (sku: any) => isSkuPurchasable(sku) ? Math.min(100, skuAvailableStock(sku) ?? 100, Math.max(0, (Number(product.value?.max_purchase_quantity) || 100) - totalSeats.value + (seatCounts.value[sku.id] || 0))) : 0
 const setSeatCount = (sku: any, event: Event) => {
   const input = event.target as HTMLInputElement
   const n = Math.min(seatLimit(sku), Math.max(0, Math.floor(Number(input.value) || 0)))

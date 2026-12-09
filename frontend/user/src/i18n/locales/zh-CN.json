@@ -1849,6 +1849,7 @@
     "addCartLimitExceededWithCart": "当前商品单次最多可购买 {count} 件（购物车中已有 {cartCount} 件）"
   },
   "quickBuy": {
+    "seatRange": "每单可选 {min}–{max} 席，已选 {count} 席",
     "exitTitle": "确认离开购买窗口？",
     "exitMessage": "关闭后将离开当前购买流程，尚未提交的信息可能需要重新填写。",
     "exitPaymentMessage": "订单已保留。离开不会取消订单或退款，可通过查单入口继续付款、查看交付；请勿重复付款。",

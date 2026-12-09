@@ -23,14 +23,15 @@
       </div>
     </div>
 
+    <slot name="selection" />
     <!-- 空车 -->
-    <div v-if="cartItems.length === 0" class="x-container xck__empty">
+    <div v-if="cartItems.length === 0 && !$slots.selection" class="x-container xck__empty">
       <ShoppingCart />
       <p>{{ t('checkout.empty') }}</p>
       <RouterLink to="/products" class="x-btn x-btn--primary">{{ t('checkout.emptyAction') }}</RouterLink>
     </div>
 
-    <div v-else class="x-container xck__layout">
+    <div v-else-if="cartItems.length" class="x-container xck__layout">
       <!-- 左栏 -->
       <div class="xck__main">
         <!-- 商品列表 -->
