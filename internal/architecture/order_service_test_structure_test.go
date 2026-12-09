@@ -46,7 +46,7 @@ func TestOrderServiceTestsAreSplitByResponsibility(t *testing.T) {
 			"TestCanCompleteParentOrderRejectInvalidChild",
 		},
 		filepath.Join(applicationDirectory, "order_service_pricing_test.go"): {
-			"assertBuildOrderResultRejectsPurchaseQuantity", "TestBuildOrderResultRejectsZeroPromotionPrice",
+			"assertOrderPurchaseQuantity", "TestTeamSeatMinimumAcrossSKUs", "TestBuildOrderResultRejectsZeroPromotionPrice",
 			"TestPreviewOrderAppliesMemberDiscountForManualProductBeforeFormCompleted",
 			"TestBuildOrderResultStacksPromotionAndMemberDiscount",
 			"TestBuildOrderResultRejectsProductMaxPurchaseQuantityExceeded",
