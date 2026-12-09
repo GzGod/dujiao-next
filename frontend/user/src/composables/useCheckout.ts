@@ -58,7 +58,7 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
   const isBuyNowMode = computed(() => options.buyNow || route.query.mode === 'buynow')
   const cartItems = computed<CartItem[]>(() => {
     if (isBuyNowMode.value) {
-      return buyNowStore.item ? [buyNowStore.item] : []
+      return buyNowStore.items
     }
     return cartStore.items
   })
@@ -1120,7 +1120,10 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
   const itemMinNotMet = (item: CartItem) => {
     const qty = parseInteger(item.quantity)
     if (qty === null) return false
-    return qty < itemPurchaseMin(item)
+    const purchaseQuantity = item.slug === 'claude-team-seats-monthly'
+      ? cartItems.value.filter(row => row.productId === item.productId).reduce((sum, row) => sum + row.quantity, 0)
+      : qty
+    return purchaseQuantity < itemPurchaseMin(item)
   }
 
   const itemStockHint = (item: CartItem) => {

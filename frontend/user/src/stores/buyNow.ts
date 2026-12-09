@@ -3,19 +3,22 @@ import { ref, computed } from 'vue'
 import type { CartItem } from './cart'
 
 export const useBuyNowStore = defineStore('buyNow', () => {
-    const item = ref<CartItem | null>(null)
+    const items = ref<CartItem[]>([])
+    const item = computed(() => items.value[0] ?? null)
 
     const hasItem = computed(() => item.value !== null)
 
     const setItem = (newItem: CartItem) => {
-        item.value = { ...newItem }
+        items.value = [{ ...newItem }]
     }
 
     const clear = () => {
-        item.value = null
+        items.value = []
     }
 
     return {
+        items,
+        setItems: (rows: CartItem[]) => { items.value = rows },
         item,
         hasItem,
         setItem,

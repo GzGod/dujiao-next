@@ -258,7 +258,16 @@
             </div>
 
             <!-- SKU Selection -->
-            <div v-if="activeSkus.length > 1" class="mb-4">
+            <div v-if="mixedSeats" class="mb-4 space-y-2">
+              <label v-for="sku in activeSkus" :key="sku.id" class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+                <span>{{ skuDisplayText(sku) }} · {{ formatPrice(sku.price_amount, siteCurrency) }}</span>
+                <input type="number" min="0" :max="seatLimit(sku)" step="1" class="w-16 rounded border bg-background px-2 py-1"
+                  :disabled="checkoutBusy || paymentCreated || !isSkuPurchasable(sku)" :value="seatCounts[sku.id] || 0"
+                  @input="setSeatCount(sku, $event)" />
+              </label>
+              <p class="text-xs text-muted-foreground">{{ t('cart.minPurchaseNotMet', { count: effectiveMin }) }}</p>
+            </div>
+            <div v-else-if="activeSkus.length > 1" class="mb-4">
               <div class="mb-2 text-xs font-medium text-muted-foreground">
                 {{ t('quickBuy.selectSku') }}
               </div>
@@ -303,7 +312,7 @@
 
 
             <!-- Warning -->
-            <p v-if="stockBelowMinPurchase" class="mb-4 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
+            <p v-if="!mixedSeats && stockBelowMinPurchase" class="mb-4 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
               {{ t('productDetail.stockBelowMinPurchase', { count: effectiveMin }) }}
             </p>
             <p v-else-if="purchaseWarning" class="mb-4 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
@@ -314,7 +323,7 @@
             <XgaiCheckout v-show="!loginVisible" @login="loginVisible = true" v-else-if="inlineCheckout && canPurchase && !requiresLogin && buyNowStore.hasItem" embedded @busy="checkoutBusy = $event" @payment="paymentCreated = $event">
               <template #quantity>
             <!-- Quantity -->
-            <div v-if="inlineCheckout" class="mb-4 flex items-center gap-3" :class="{ 'quick-buy-checkout__quantity': inlineCheckout }">
+            <div v-if="inlineCheckout && !mixedSeats" class="mb-4 flex items-center gap-3" :class="{ 'quick-buy-checkout__quantity': inlineCheckout }">
               <span class="text-xs font-medium text-muted-foreground">{{ t('quickBuy.quantity') }}</span>
               <div class="flex items-center rounded-lg border overflow-hidden">
                 <button
@@ -527,6 +536,15 @@ watch(paymentCreated, value => { if (value) hasCreatedOrder.value = true })
 let previousFocus: HTMLElement | null = null
 let previousOverflow: string | undefined
 const selectedSkuId = ref(0)
+const mixedSeats = computed(() => props.inlineCheckout && product.value?.slug === 'claude-team-seats-monthly')
+const seatCounts = ref<Record<number, number>>({})
+const seatLimit = (sku: any) => isSkuPurchasable(sku) ? Math.min(100, skuAvailableStock(sku) ?? 100) : 0
+const setSeatCount = (sku: any, event: Event) => {
+  const input = event.target as HTMLInputElement
+  const n = Math.min(seatLimit(sku), Math.max(0, Math.floor(Number(input.value) || 0)))
+  input.value = String(n)
+  seatCounts.value = { ...seatCounts.value, [sku.id]: n }
+}
 const quantity = ref(1)
 const purchaseWarning = ref('')
 
@@ -749,6 +767,7 @@ watch(() => [props.product, props.visible], () => {
     purchaseWarning.value = ''
     quantity.value = effectiveMin.value
     syncSelectedSku()
+    seatCounts.value = {}
     ensureMemberLevels()
   }
 }, { immediate: true })
@@ -833,7 +852,7 @@ const canPurchase = computed(() => {
   if (requiresSKUSelection.value) return false
   if (product.value.stock_status === 'out_of_stock') return false
   if (selectedSku.value && !isSkuPurchasable(selectedSku.value)) return false
-  if (stockBelowMinPurchase.value) return false
+  if (!mixedSeats.value && stockBelowMinPurchase.value) return false
   return true
 })
 
@@ -1004,6 +1023,46 @@ const prepareBuyNow = () => {
   if (!canPurchase.value) return
   if (!product.value) return
 
+  const buildItem = (sku: any, count: number) => {
+    if (!product.value) throw new Error('Missing product')
+    const images = getProductImages()
+    return {
+      productId: product.value.id,
+      skuId: normalizeSkuId(sku?.id),
+      skuCode: String(sku?.sku_code || ''),
+      skuSpecValues: (sku?.spec_values && typeof sku.spec_values === 'object') ? sku.spec_values : undefined,
+      skuManualStockTotal: normalizeManualStockTotal(sku?.manual_stock_total),
+      skuManualStockLocked: normalizeStockNumber(sku?.manual_stock_locked),
+      skuManualStockSold: normalizeStockNumber(sku?.manual_stock_sold),
+      skuAutoStockAvailable: normalizeStockNumber(sku?.auto_stock_available),
+      skuUpstreamStock: normalizeManualStockTotal(sku?.upstream_stock),
+      skuStockStatus: String(sku?.stock_status || ''),
+      skuStockDisplayMode: String(sku?.stock_display_mode || product.value?.stock_display_mode || ''),
+      skuStockDisplay: String(sku?.stock_display || ''),
+      skuStockRangeMin: normalizeStockNumber(sku?.stock_range_min) || undefined,
+      skuStockRangeMax: normalizeStockNumber(sku?.stock_range_max) || undefined,
+      skuStockQuantityHidden: Boolean(sku?.stock_quantity_hidden || product.value?.stock_quantity_hidden),
+      skuStockEnforced: shouldEnforceSkuStock(sku),
+      slug: product.value.slug,
+      title: product.value.title,
+      priceAmount: String(sku?.price_amount || product.value.price_amount || '0.00'),
+      wholesalePrices: Array.isArray(product.value.wholesale_prices) ? product.value.wholesale_prices : undefined,
+      image: images[0] || '',
+      minPurchaseQuantity: normalizeOptionalLimitNumber(product.value.min_purchase_quantity) ?? undefined,
+      maxPurchaseQuantity: normalizeOptionalLimitNumber(product.value.max_purchase_quantity) ?? undefined,
+      purchaseType: product.value.purchase_type,
+      fulfillmentType: product.value.fulfillment_type,
+      manualFormSchema: product.value.manual_form_schema || {},
+      paymentChannelIds: Array.isArray(product.value.payment_channel_ids) && product.value.payment_channel_ids.length > 0 ? product.value.payment_channel_ids : undefined,
+      quantity: count,
+    }
+  }
+  if (mixedSeats.value) {
+    const items = activeSkus.value.filter((sku: any) => (seatCounts.value[sku.id] ?? 0) > 0)
+      .map((sku: any) => buildItem(sku, seatCounts.value[sku.id] ?? 0))
+    buyNowStore.setItems(items)
+    return items.length > 0
+  }
   const sku = selectedSku.value
   const available = skuAvailableStock(sku)
   const productLimit = normalizeOptionalLimitNumber(product.value?.max_purchase_quantity)
@@ -1018,37 +1077,7 @@ const prepareBuyNow = () => {
     return
   }
 
-  const images = getProductImages()
-  buyNowStore.setItem({
-    productId: product.value.id,
-    skuId: normalizeSkuId(sku?.id),
-    skuCode: String(sku?.sku_code || ''),
-    skuSpecValues: (sku?.spec_values && typeof sku.spec_values === 'object') ? sku.spec_values : undefined,
-    skuManualStockTotal: normalizeManualStockTotal(sku?.manual_stock_total),
-    skuManualStockLocked: normalizeStockNumber(sku?.manual_stock_locked),
-    skuManualStockSold: normalizeStockNumber(sku?.manual_stock_sold),
-    skuAutoStockAvailable: normalizeStockNumber(sku?.auto_stock_available),
-    skuUpstreamStock: normalizeManualStockTotal(sku?.upstream_stock),
-    skuStockStatus: String(sku?.stock_status || ''),
-    skuStockDisplayMode: String(sku?.stock_display_mode || product.value?.stock_display_mode || ''),
-    skuStockDisplay: String(sku?.stock_display || ''),
-    skuStockRangeMin: normalizeStockNumber(sku?.stock_range_min) || undefined,
-    skuStockRangeMax: normalizeStockNumber(sku?.stock_range_max) || undefined,
-    skuStockQuantityHidden: Boolean(sku?.stock_quantity_hidden || product.value?.stock_quantity_hidden),
-    skuStockEnforced: shouldEnforceSkuStock(sku),
-    slug: product.value.slug,
-    title: product.value.title,
-    priceAmount: String(sku?.price_amount || product.value.price_amount || '0.00'),
-    wholesalePrices: Array.isArray(product.value.wholesale_prices) ? product.value.wholesale_prices : undefined,
-    image: images[0] || '',
-    minPurchaseQuantity: normalizeOptionalLimitNumber(product.value.min_purchase_quantity) ?? undefined,
-    maxPurchaseQuantity: normalizeOptionalLimitNumber(product.value.max_purchase_quantity) ?? undefined,
-    purchaseType: product.value.purchase_type,
-    fulfillmentType: product.value.fulfillment_type,
-    manualFormSchema: product.value.manual_form_schema || {},
-    paymentChannelIds: Array.isArray(product.value.payment_channel_ids) && product.value.payment_channel_ids.length > 0 ? product.value.payment_channel_ids : undefined,
-    quantity: quantity.value,
-  })
+  buyNowStore.setItem(buildItem(sku, quantity.value))
   return true
 }
 const handleBuyNow = () => {
@@ -1057,7 +1086,7 @@ const handleBuyNow = () => {
   router.push('/checkout?mode=buynow')
 }
 
-watch(() => [props.visible, product.value, selectedSkuId.value, quantity.value], () => {
+watch(() => [props.visible, product.value, selectedSkuId.value, quantity.value, seatCounts.value], () => {
   if (props.inlineCheckout && props.visible) prepareBuyNow()
 }, { immediate: true })
 

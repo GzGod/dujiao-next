@@ -103,7 +103,11 @@ func (s *OrderService) buildOrderResult(input orderCreateParams) (*orderBuildRes
 		if product == nil || !product.IsActive {
 			return nil, ErrProductNotAvailable
 		}
-		if err := productdomain.ValidatePurchaseQuantity(product, item.Quantity); err != nil {
+		purchaseQuantity := item.Quantity
+		if product.Slug == "claude-team-seats-monthly" {
+			purchaseQuantity = productQuantityTotals[item.ProductID]
+		}
+		if err := productdomain.ValidatePurchaseQuantity(product, purchaseQuantity); err != nil {
 			return nil, err
 		}
 		purchaseType := strings.TrimSpace(product.PurchaseType)

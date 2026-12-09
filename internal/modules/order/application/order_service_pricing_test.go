@@ -36,16 +36,17 @@ import (
 )
 
 type orderPurchaseQuantityLimitFixture struct {
-	dsnPrefix       string
-	categorySlug    string
-	productSlug     string
-	minQuantity     int
-	maxQuantity     int
-	requestQuantity int
-	expectedErr     error
+	dsnPrefix         string
+	categorySlug      string
+	productSlug       string
+	minQuantity       int
+	maxQuantity       int
+	requestQuantity   int
+	secondSKUQuantity int
+	expectedErr       error
 }
 
-func assertBuildOrderResultRejectsPurchaseQuantity(t *testing.T, fixture orderPurchaseQuantityLimitFixture) {
+func assertOrderPurchaseQuantity(t *testing.T, fixture orderPurchaseQuantityLimitFixture) {
 	t.Helper()
 	dsn := fmt.Sprintf("file:%s_%d?mode=memory&cache=shared", fixture.dsnPrefix, time.Now().UnixNano())
 	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
@@ -106,16 +107,16 @@ func assertBuildOrderResultRejectsPurchaseQuantity(t *testing.T, fixture orderPu
 		ExpireMinutes:   15,
 	})
 
-	_, err = svc.buildOrderResult(orderCreateParams{
-		UserID: 1,
-		Items: []CreateOrderItem{
-			{
-				ProductID: product.ID,
-				SKUID:     sku.ID,
-				Quantity:  fixture.requestQuantity,
-			},
-		},
-	})
+	items := []CreateOrderItem{{ProductID: product.ID, SKUID: sku.ID, Quantity: fixture.requestQuantity}}
+	if fixture.secondSKUQuantity > 0 {
+		sku.ID = 0
+		sku.SKUCode = "PREMIUM"
+		if err := db.Create(&sku).Error; err != nil {
+			t.Fatal(err)
+		}
+		items = append(items, CreateOrderItem{ProductID: product.ID, SKUID: sku.ID, Quantity: fixture.secondSKUQuantity})
+	}
+	_, err = svc.buildOrderResult(orderCreateParams{UserID: 1, Items: items})
 	if !errors.Is(err, fixture.expectedErr) {
 		t.Fatalf("expected %v, got: %v", fixture.expectedErr, err)
 	}
@@ -492,7 +493,7 @@ func TestBuildOrderResultStacksPromotionAndMemberDiscount(t *testing.T) {
 }
 
 func TestBuildOrderResultRejectsProductMaxPurchaseQuantityExceeded(t *testing.T) {
-	assertBuildOrderResultRejectsPurchaseQuantity(t, orderPurchaseQuantityLimitFixture{
+	assertOrderPurchaseQuantity(t, orderPurchaseQuantityLimitFixture{
 		dsnPrefix:       "order_service_purchase_limit",
 		categorySlug:    "test-category-limit",
 		productSlug:     "test-product-limit",
@@ -503,7 +504,7 @@ func TestBuildOrderResultRejectsProductMaxPurchaseQuantityExceeded(t *testing.T)
 }
 
 func TestBuildOrderResultRejectsProductMinPurchaseQuantityNotMet(t *testing.T) {
-	assertBuildOrderResultRejectsPurchaseQuantity(t, orderPurchaseQuantityLimitFixture{
+	assertOrderPurchaseQuantity(t, orderPurchaseQuantityLimitFixture{
 		dsnPrefix:       "order_service_purchase_min",
 		categorySlug:    "test-category-min-limit",
 		productSlug:     "test-product-min-limit",
@@ -707,5 +708,16 @@ func TestBuildOrderResultRejectsZeroTotalAmountAfterCoupon(t *testing.T) {
 	})
 	if !errors.Is(err, ErrInvalidOrderAmount) {
 		t.Fatalf("expected invalid order amount, got: %v", err)
+	}
+}
+
+func TestTeamSeatMinimumAcrossSKUs(t *testing.T) {
+	for _, tc := range []struct {
+		first, second int
+		want          error
+	}{
+		{1, 0, ErrProductMinPurchaseNotMet}, {1, 1, nil}, {2, 0, nil}, {1, 2, nil},
+	} {
+		assertOrderPurchaseQuantity(t, orderPurchaseQuantityLimitFixture{dsnPrefix: "team", categorySlug: "claude", productSlug: "claude-team-seats-monthly", minQuantity: 2, requestQuantity: tc.first, secondSKUQuantity: tc.second, expectedErr: tc.want})
 	}
 }
