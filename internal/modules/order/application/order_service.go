@@ -356,15 +356,19 @@ type orderBuildResult struct {
 	AppliedCoupon           *coupondomain.Coupon
 }
 
-var invoiceFeeRate = decimal.NewFromFloat(0.06)
+var (
+	invoiceFeeRate   = decimal.NewFromFloat(0.08)
+	invoiceMinAmount = decimal.NewFromInt(1000)
+)
 
-func applyInvoiceFee(result *orderBuildResult, needInvoice bool) {
-	if result == nil || !needInvoice || !result.TotalAmount.IsPositive() {
-		return
+func applyInvoiceFee(result *orderBuildResult, needInvoice bool) bool {
+	if result == nil || !needInvoice || result.TotalAmount.LessThan(invoiceMinAmount) {
+		return false
 	}
 	fee := result.TotalAmount.Mul(invoiceFeeRate).Round(2)
 	result.InvoiceFeeAmount = fee
 	result.TotalAmount = result.TotalAmount.Add(fee).Round(2)
+	return true
 }
 
 // PreviewOrder 用户订单金额预览
@@ -425,7 +429,7 @@ func (s *OrderService) previewOrder(input orderCreateParams) (*OrderPreview, err
 	} else if isResellerOrderContext(input.Tenant) {
 		return nil, ErrResellerProductNotListed
 	}
-	applyInvoiceFee(result, input.NeedInvoice)
+	appliedInvoice := applyInvoiceFee(result, input.NeedInvoice)
 	items := make([]OrderPreviewItem, 0, len(result.Plans))
 	for _, plan := range result.Plans {
 		item := plan.Item
@@ -454,7 +458,7 @@ func (s *OrderService) previewOrder(input orderCreateParams) (*OrderPreview, err
 		DiscountAmount:          money.FromDecimal(result.DiscountAmount),
 		PromotionDiscountAmount: money.FromDecimal(result.PromotionDiscountAmount),
 		WholesaleDiscountAmount: money.FromDecimal(result.WholesaleDiscountAmount),
-		NeedInvoice:             input.NeedInvoice,
+		NeedInvoice:             appliedInvoice,
 		InvoiceFeeAmount:        money.FromDecimal(result.InvoiceFeeAmount),
 		TotalAmount:             money.FromDecimal(result.TotalAmount),
 		Items:                   items,
@@ -503,7 +507,7 @@ func (s *OrderService) createOrder(input orderCreateParams) (*orderdomain.Order,
 	} else if isResellerOrderContext(input.Tenant) {
 		return nil, ErrResellerProductNotListed
 	}
-	applyInvoiceFee(result, input.NeedInvoice)
+	appliedInvoice := applyInvoiceFee(result, input.NeedInvoice)
 
 	// 仅允许钱包余额支付时，在创建订单（锁库存）前预校验余额是否充足
 	if s.settingService != nil && s.settingService.GetWalletOnlyPayment() {
@@ -572,7 +576,7 @@ func (s *OrderService) createOrder(input orderCreateParams) (*orderdomain.Order,
 		DiscountAmount:          money.FromDecimal(result.DiscountAmount),
 		PromotionDiscountAmount: money.FromDecimal(result.PromotionDiscountAmount),
 		WholesaleDiscountAmount: money.FromDecimal(result.WholesaleDiscountAmount),
-		NeedInvoice:             input.NeedInvoice,
+		NeedInvoice:             appliedInvoice,
 		InvoiceFeeAmount:        money.FromDecimal(result.InvoiceFeeAmount),
 		TotalAmount:             money.FromDecimal(result.TotalAmount),
 		WalletPaidAmount:        money.FromDecimal(decimal.Zero),

@@ -205,10 +205,11 @@
               <div v-if="hasPositiveAmount(previewWholesale)"><span>{{ t('checkout.previewWholesale') }}</span><span class="is-green">{{ formatDiscountPrice(previewWholesale, previewCurrency) }}</span></div>
             </template>
             <div v-if="Number(previewMemberDiscount) > 0"><span>{{ t('checkout.previewMemberDiscount') }}</span><span class="is-gold">-{{ formatPrice(previewMemberDiscount, previewCurrency) }}</span></div>
-            <div v-if="needInvoice && hasPositiveAmount(previewInvoiceFee)"><span>发票税费 (6%)</span><span>+{{ formatPrice(previewInvoiceFee, previewCurrency) }}</span></div>
-            <label class="xck__invoice-opt" style="display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:13px;cursor:pointer;user-select:none;">
-              <input v-model="needInvoice" type="checkbox" :disabled="submitting || Boolean(createdPayment)" />
-              <span>需要开具发票（+6% 税费）</span>
+            <div v-if="needInvoice && canRequestInvoice && hasPositiveAmount(previewInvoiceFee)"><span>发票税费 (8%)</span><span>+{{ formatPrice(previewInvoiceFee, previewCurrency) }}</span></div>
+            <label class="xck__invoice-opt" :style="{ display: 'flex', alignItems: 'center', gap: '8px', margin: '8px 0 4px', fontSize: '13px', cursor: canRequestInvoice ? 'pointer' : 'not-allowed', opacity: canRequestInvoice ? 1 : 0.55, userSelect: 'none' }">
+              <input v-model="needInvoice" type="checkbox" :disabled="!canRequestInvoice || submitting || Boolean(createdPayment)" />
+              <span v-if="canRequestInvoice">需要开具发票（+8% 税费）</span>
+              <span v-else>满 ¥1,000 支持开具发票（+8% 税费）</span>
             </label>
             <div class="is-total"><span>{{ t('checkout.previewTotal') }}</span><span>{{ formatPrice(previewTotal, previewCurrency) }}</span><slot name="quantity" /></div>
           </div>
@@ -284,6 +285,17 @@ const paymentStage = ref<'form' | 'loading' | 'payment'>('form')
 const createdPayment = ref<any>(null)
 const createdAsGuest = ref(false)
 let createdFingerprint = ''
+const canRequestInvoice = computed(() => {
+  const preInvoiceTotal = Number(previewTotal.value || 0) - Number(previewInvoiceFee.value || 0)
+  return Number.isFinite(preInvoiceTotal) && preInvoiceTotal >= 1000
+})
+
+watch(canRequestInvoice, (ok) => {
+  if (!ok && needInvoice.value) {
+    needInvoice.value = false
+  }
+})
+
 const orderFingerprint = () => JSON.stringify({ email: guestEmail.value.trim(), password: guestPassword.value, coupon: couponCode.value, invoice: needInvoice.value, items: cartItems.value, manual: manualFormData.value })
 let disposed = false
 let dust: import('../../utils/paymentDust').PaymentDust | undefined

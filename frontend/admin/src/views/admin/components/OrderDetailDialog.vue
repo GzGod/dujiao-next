@@ -1056,7 +1056,7 @@ watch(
               </Card>
               <Card v-if="(selectedOrder as any).need_invoice" class="min-w-0 rounded-lg border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/40 shadow-none">
                 <CardContent class="p-3">
-                  <div class="text-xs text-blue-700 dark:text-blue-300">需要开具发票 (+6%)</div>
+                  <div class="text-xs text-blue-700 dark:text-blue-300">需要开具发票 (+8%)</div>
                   <div class="text-blue-700 dark:text-blue-300 font-mono mt-1">+{{ formatMoney((selectedOrder as any).invoice_fee_amount, selectedOrder.currency) }}</div>
                 </CardContent>
               </Card>
