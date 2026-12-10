@@ -417,16 +417,24 @@ func (s *SiteConfigService) ApplyPublicConfigOverlay(ctx context.Context, tenant
 	}
 	// 主站的统计/客服等自定义脚本不能在白标分销站上运行，否则主站能看到分销站顾客
 	out["scripts"] = []interface{}{}
-	brand, _ := out["brand"].(map[string]interface{})
-	if brand == nil {
-		brand = map[string]interface{}{}
-	}
 	brandHost := tenant.Host
 	if strings.TrimSpace(brandHost) == "" {
 		brandHost = tenant.PrimaryDomain
 	}
-	brand["site_url"] = mailbrand.ResellerFallback(brandHost).SiteURL
+	fallback := mailbrand.ResellerFallback(brandHost)
+	brand := map[string]interface{}{
+		"site_name": fallback.SiteName,
+		"site_url":  fallback.SiteURL,
+		"site_logo": "",
+		"site_icon": "",
+		"site_description": map[string]interface{}{
+			"zh-CN": "",
+			"zh-TW": "",
+			"en-US": "",
+		},
+	}
 	out["brand"] = brand
+	out["seo"] = map[string]interface{}{}
 	if s == nil || s.repo == nil {
 		return out, nil
 	}
@@ -493,6 +501,19 @@ func resellerAnnouncementLocalizedMap(raw interface{}) map[string]interface{} {
 	}
 }
 
+func firstResellerLocalizedText(raw jsonmap.JSON, key string) string {
+	if raw == nil {
+		return ""
+	}
+	localized := resellerAnnouncementLocalizedMap(raw[key])
+	for _, lang := range []string{"zh-CN", "en-US", "zh-TW"} {
+		if text, _ := localized[lang].(string); strings.TrimSpace(text) != "" {
+			return strings.TrimSpace(text)
+		}
+	}
+	return ""
+}
+
 // applyResellerAnnouncementToPublicConfig 将分销站公告以主站同构的
 // {type,title,content,version} 写入 public config；未启用或内容为空时移除该字段。
 func applyResellerAnnouncementToPublicConfig(out map[string]interface{}, raw jsonmap.JSON) {
@@ -536,14 +557,16 @@ func applyResellerSiteConfigToPublicConfig(out map[string]interface{}, cfg *rese
 	if brand == nil {
 		brand = map[string]interface{}{}
 	}
-	if cfg.SiteName != "" {
-		brand["site_name"] = cfg.SiteName
+	if siteName := strings.TrimSpace(cfg.SiteName); siteName != "" {
+		brand["site_name"] = siteName
+	} else if seoTitle := firstResellerLocalizedText(cfg.SEOJSON, "title"); seoTitle != "" {
+		brand["site_name"] = seoTitle
 	}
-	if cfg.Logo != "" {
-		brand["site_logo"] = cfg.Logo
+	if logo := strings.TrimSpace(cfg.Logo); logo != "" {
+		brand["site_logo"] = logo
 	}
-	if cfg.Favicon != "" {
-		brand["site_icon"] = cfg.Favicon
+	if favicon := strings.TrimSpace(cfg.Favicon); favicon != "" {
+		brand["site_icon"] = favicon
 	}
 	out["brand"] = brand
 
