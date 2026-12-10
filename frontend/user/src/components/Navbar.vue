@@ -205,7 +205,6 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '../stores/app'
 import { useCartStore } from '../stores/cart'
 import { useUserAuthStore } from '../stores/userAuth'
-import { getImageUrl } from '../utils/image'
 import { useNavConfig } from '../composables/useNavConfig'
 import {
   ShoppingCart, ClipboardList, LogIn, User, LogOut, Languages,
@@ -244,16 +243,10 @@ const currentLocale = computed(() => {
 
 const cartCount = computed(() => cartStore.totalItems)
 
-const brandSiteName = computed(() => {
-  const text = String(appStore.config?.brand?.site_name || '').trim()
-  return text !== '' ? text : '雪糕 AI'
-})
+const brandSiteName = computed(() => appStore.brandSiteName)
 
 const { theme } = useTheme()
-const brandLogo = computed(() => {
-  const raw = String(appStore.config?.brand?.site_logo || '').trim()
-  return raw ? getImageUrl(raw) : (theme.value === 'dark' ? '/brand/xuegaoai-horizontal-dark-0333e3dc29.svg' : '/brand/xuegaoai-horizontal-04f33b87fb.svg')
-})
+const brandLogo = computed(() => appStore.brandLogoUrl(theme.value))
 
 const toggleMobileMenu = () => {
   showMobileMenu.value = !showMobileMenu.value

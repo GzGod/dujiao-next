@@ -15,9 +15,34 @@ export const useAppStore = defineStore('app', () => {
     const loading = ref(false)
     // 服务器与客户端的时间偏移量（毫秒），serverTime = clientTime + offset
     const serverTimeOffset = ref(0)
+    const isMainStorefrontHost = () => {
+        if (typeof window === 'undefined') return true
+        const host = window.location.hostname.trim().toLowerCase()
+        return host === '' || host === 'xuegaogx.cc' || host === 'localhost' || host === '127.0.0.1'
+    }
     const isResellerTenant = computed(() => {
         return String(config.value?.tenant?.mode || '').trim().toLowerCase() === 'reseller'
     })
+    const isResellerOrigin = computed(() => {
+        return isResellerTenant.value || (!config.value && !isMainStorefrontHost())
+    })
+    const brandSiteName = computed(() => {
+        const siteName = String(config.value?.brand?.site_name || '').trim()
+        if (siteName) return siteName
+        if (isResellerOrigin.value) {
+            if (!config.value) return ''
+            const host = String(config.value?.tenant?.host || config.value?.tenant?.primary_domain || '').trim()
+            if (host) return host
+            return typeof window !== 'undefined' ? window.location.hostname.trim() : ''
+        }
+        return '雪糕 AI'
+    })
+    const brandLogoUrl = (theme: string): string => {
+        const raw = String(config.value?.brand?.site_logo || '').trim()
+        if (raw) return getImageUrl(raw)
+        if (isResellerOrigin.value) return ''
+        return theme === 'dark' ? '/brand/xuegaoai-horizontal-dark-0333e3dc29.svg' : '/brand/xuegaoai-horizontal-04f33b87fb.svg'
+    }
     const siteIconHref = computed(() => {
         if (!config.value) return 'data:,'
         const siteIcon = String(config.value?.brand?.site_icon || '').trim()
@@ -126,6 +151,9 @@ export const useAppStore = defineStore('app', () => {
         loading,
         serverTimeOffset,
         isResellerTenant,
+        isResellerOrigin,
+        brandSiteName,
+        brandLogoUrl,
         redemptionUrl,
         canAccessResellerConsole,
         setLocale,

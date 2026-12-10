@@ -67,7 +67,6 @@ import { useTheme } from '../../../utils/theme'
 import { useCartStore } from '../../../stores/cart'
 import { useUserAuthStore } from '../../../stores/userAuth'
 import { useNavConfig } from '../../../composables/useNavConfig'
-import { getImageUrl } from '../../../utils/image'
 import '../styles/xgai.css'
 import '../styles/xgai-layout.css'
 
@@ -84,13 +83,8 @@ const menuOpen = ref(false)
 const langOpen = ref(false)
 const langEl = ref<HTMLElement | null>(null)
 
-const brandName = computed(() => String(appStore.config?.brand?.site_name || '').trim() || '雪糕 AI')
-const DEFAULT_BRAND_LOGO = '/brand/xuegaoai-horizontal-04f33b87fb.svg'
-const brandLogo = computed(() => {
-  const raw = String(appStore.config?.brand?.site_logo || '').trim()
-  if (raw) return getImageUrl(raw)
-  return theme.value === 'dark' ? '/brand/xuegaoai-horizontal-dark-0333e3dc29.svg' : DEFAULT_BRAND_LOGO
-})
+const brandName = computed(() => appStore.brandSiteName)
+const brandLogo = computed(() => appStore.brandLogoUrl(theme.value))
 
 const cartCount = computed(() => cartStore.totalItems)
 const ordersPath = computed(() => (userAuthStore.isAuthenticated ? '/me/orders' : '/guest/orders'))

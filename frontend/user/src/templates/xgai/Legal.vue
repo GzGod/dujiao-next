@@ -30,11 +30,14 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FileText, Loader2 } from 'lucide-vue-next'
 import { serviceTerms, privacyPolicy } from '../../content/serviceTerms'
+import { useAppStore } from '../../stores/app'
 import { useLegal } from '../../composables/useLegal'
 import './styles/xgai-misc.css'
 
 const { t, locale } = useI18n()
-const publishedTerms = computed(() => props.type === 'terms' ? serviceTerms(locale.value) : privacyPolicy(locale.value))
+const appStore = useAppStore()
+const legalBrandName = computed(() => appStore.isResellerOrigin ? (appStore.brandSiteName || (locale.value === 'en-US' ? 'this website' : '本站')) : undefined)
+const publishedTerms = computed(() => props.type === 'terms' ? serviceTerms(locale.value, legalBrandName.value) : privacyPolicy(locale.value, legalBrandName.value))
 
 const props = defineProps<{
   type: 'terms' | 'privacy'

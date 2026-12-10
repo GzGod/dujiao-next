@@ -10,7 +10,7 @@
 
       <div class="xauth__card">
         <div class="xauth__head">
-          <span class="xauth__eyebrow">{{ brandSiteName }}</span>
+          <span v-if="brandSiteName" class="xauth__eyebrow">{{ brandSiteName }}</span>
           <h1 class="xauth__title">{{ t('auth.forgot.title') }}</h1>
           <p class="xauth__subtitle">{{ t('auth.forgot.subtitle') }}</p>
         </div>

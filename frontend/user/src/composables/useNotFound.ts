@@ -10,10 +10,7 @@ export function useNotFound() {
   const router = useRouter()
   const appStore = useAppStore()
 
-  const brandSiteName = computed(() => {
-    const siteName = String(appStore.config?.brand?.site_name || '').trim()
-    return siteName !== '' ? siteName : '雪糕 AI'
-  })
+  const brandSiteName = computed(() => appStore.brandSiteName)
 
   const goBack = () => {
     if (window.history.length > 1) {

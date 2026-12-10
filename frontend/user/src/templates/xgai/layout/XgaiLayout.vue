@@ -64,7 +64,6 @@ import XgaiHeader from './XgaiHeader.vue'
 import { useTheme } from '../../../utils/theme'
 import { useUserAuthStore } from '../../../stores/userAuth'
 import { useNavConfig } from '../../../composables/useNavConfig'
-import { getImageUrl } from '../../../utils/image'
 import { getLocalizedText } from '../../../utils/resellerSiteConfig'
 import '../styles/xgai.css'
 import '../styles/xgai-layout.css'
@@ -79,14 +78,8 @@ const { noticeEnabled, aboutEnabled } = useNavConfig()
 
 const year = new Date().getFullYear()
 
-const brandName = computed(() => String(appStore.config?.brand?.site_name || '').trim() || '雪糕 AI')
-// 分站独立 Logo 优先；未设置时沿用雪糕 AI 的日间 / 夜间品牌图。
-const DEFAULT_BRAND_LOGO = '/brand/xuegaoai-horizontal-04f33b87fb.svg'
-const brandLogo = computed(() => {
-  const raw = String(appStore.config?.brand?.site_logo || '').trim()
-  if (raw) return getImageUrl(raw)
-  return theme.value === 'dark' ? '/brand/xuegaoai-horizontal-dark-0333e3dc29.svg' : DEFAULT_BRAND_LOGO
-})
+const brandName = computed(() => appStore.brandSiteName)
+const brandLogo = computed(() => appStore.brandLogoUrl(theme.value))
 const brandDescription = computed(() => getLocalizedText(appStore.config?.brand?.site_description as Record<string, string>, appStore.locale))
 const contact = computed(() => appStore.config?.contact as { telegram?: string; email?: string; support_url?: string } | undefined)
 const footerLinks = computed(() => {

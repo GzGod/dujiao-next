@@ -120,7 +120,6 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Home, LayoutGrid, Newspaper, Info, Mail, Headphones } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
-import { getImageUrl } from '../utils/image'
 import { getLocalizedText } from '../utils/resellerSiteConfig'
 
 const { t } = useI18n()
@@ -128,10 +127,7 @@ const appStore = useAppStore()
 
 const config = computed(() => appStore.config)
 
-const brandSiteName = computed(() => {
-  const siteName = config.value?.brand?.site_name
-  return typeof siteName === 'string' && siteName.trim() ? siteName.trim() : '雪糕 AI'
-})
+const brandSiteName = computed(() => appStore.brandSiteName)
 
 const brandDescription = computed(() => {
   const desc = config.value?.brand?.site_description
@@ -147,10 +143,7 @@ const brandInitial = computed(() => {
 })
 
 const { theme } = useTheme()
-const brandLogo = computed(() => {
-  const raw = String(config.value?.brand?.site_logo || '').trim()
-  return raw ? getImageUrl(raw) : (theme.value === 'dark' ? '/brand/xuegaoai-horizontal-dark-0333e3dc29.svg' : '/brand/xuegaoai-horizontal-04f33b87fb.svg')
-})
+const brandLogo = computed(() => appStore.brandLogoUrl(theme.value))
 
 const isListMode = computed(() => config.value?.template_mode === 'list')
 const navConfig = computed(() => config.value?.nav_config as { builtin?: Record<string, boolean> } | undefined)

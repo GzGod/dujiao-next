@@ -31,8 +31,15 @@ const traditionalPairs = '国國 陆陸 适適 务務 销銷 户戶 仅僅 华�
 const traditionalCharacters = Object.fromEntries(traditionalPairs.map(pair => [pair[0], pair[1]]))
 const traditional = zh.map(section => section.map(text => Array.from(text, character => traditionalCharacters[character] || character).join('')))
 
-export function serviceTerms(locale: string): string[][] {
-  return locale === 'en-US' ? en : locale === 'zh-TW' ? traditional : zh
+function applyBrandName(sections: string[][], siteName?: string): string[][] {
+  const brand = String(siteName || '').trim()
+  if (!brand) return sections
+  return sections.map(section => section.map(text => text.replace(/雪糕\s*AI/g, brand).replace(/XUEGAOAI/g, brand)))
+}
+
+export function serviceTerms(locale: string, siteName?: string): string[][] {
+  const base = locale === 'en-US' ? en : locale === 'zh-TW' ? traditional : zh
+  return applyBrandName(base, siteName)
 }
 
 const privacyZh = [
@@ -51,8 +58,9 @@ const privacyEn = [
  ['Retention and your rights', 'Information is retained only as needed for service, disputes and applicable legal obligations. Unnecessary information should be deleted or anonymized under applicable law.', 'Contact site support to request access, correction, deletion, withdrawal of consent or account-related action. Identity verification may be required for security. Legally required transaction records are not immediately deleted when consent is withdrawn.'],
  ['Third parties and updates', 'Third-party payment, login and redemption services have their own processing rules. Review their notices before use.', 'Material policy changes will be highlighted and fresh consent obtained when required by law.'],
 ]
-export function privacyPolicy(locale: string): string[][] {
-  if (locale === 'en-US') return privacyEn
-  if (locale === 'zh-TW') return privacyZh.map(section => section.map(text => Array.from(text, c => traditionalCharacters[c] || c).join('')))
-  return privacyZh
+export function privacyPolicy(locale: string, siteName?: string): string[][] {
+  let base = privacyZh
+  if (locale === 'en-US') base = privacyEn
+  else if (locale === 'zh-TW') base = privacyZh.map(section => section.map(text => Array.from(text, c => traditionalCharacters[c] || c).join('')))
+  return applyBrandName(base, siteName)
 }

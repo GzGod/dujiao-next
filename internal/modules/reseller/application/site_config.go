@@ -1004,9 +1004,11 @@ func (s *SiteConfigService) RedemptionSite(host string) (map[string]interface{},
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]interface{}{"enabled": true, "origin": "https://" + host, "site_name": "雪糕 AI", "logo": "", "favicon": "", "primary_color": "", "telegram": ""}
+	out := map[string]interface{}{"enabled": true, "origin": "https://" + host, "site_name": host, "logo": "", "favicon": "", "primary_color": "", "telegram": ""}
 	if cfg != nil {
-		out["site_name"] = cfg.SiteName
+		if siteName := strings.TrimSpace(cfg.SiteName); siteName != "" {
+			out["site_name"] = siteName
+		}
 		out["logo"] = cfg.Logo
 		out["favicon"] = cfg.Favicon
 		if theme, err := normalizeResellerTheme(ResellerThemeInput{PrimaryColor: resellerThemeColor(cfg.ThemeJSON)}); err == nil {
