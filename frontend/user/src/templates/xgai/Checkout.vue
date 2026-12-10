@@ -285,16 +285,6 @@ const paymentStage = ref<'form' | 'loading' | 'payment'>('form')
 const createdPayment = ref<any>(null)
 const createdAsGuest = ref(false)
 let createdFingerprint = ''
-const canRequestInvoice = computed(() => {
-  const preInvoiceTotal = Number(previewTotal.value || 0) - Number(previewInvoiceFee.value || 0)
-  return Number.isFinite(preInvoiceTotal) && preInvoiceTotal >= 1000
-})
-
-watch(canRequestInvoice, (ok) => {
-  if (!ok && needInvoice.value) {
-    needInvoice.value = false
-  }
-})
 
 const orderFingerprint = () => JSON.stringify({ email: guestEmail.value.trim(), password: guestPassword.value, coupon: couponCode.value, invoice: needInvoice.value, items: cartItems.value, manual: manualFormData.value })
 let disposed = false
@@ -341,6 +331,17 @@ const {
 } = useCheckout({ buyNow: props.embedded, requireAgreement: true, existingOrder: () => createdFingerprint === orderFingerprint() ? createdPayment.value : null, onCreated: props.embedded ? onOrderCreated : undefined })
 
 watch(submitting, value => emit('busy', value))
+
+const canRequestInvoice = computed(() => {
+  const preInvoiceTotal = Number(previewTotal.value || 0) - Number(previewInvoiceFee.value || 0)
+  return Number.isFinite(preInvoiceTotal) && preInvoiceTotal >= 1000
+})
+
+watch(canRequestInvoice, (ok) => {
+  if (!ok && needInvoice.value) {
+    needInvoice.value = false
+  }
+})
 
 const router = useRouter()
 const alipayChannelId = computed(() => {
