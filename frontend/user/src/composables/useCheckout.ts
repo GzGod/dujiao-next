@@ -98,13 +98,6 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
       }
       return true
     })
-    if (needInvoice.value) {
-      filtered = filtered.filter((channel: any) => {
-        const channelType = String(channel?.channel_type || '').toLowerCase()
-        const providerType = String(channel?.provider_type || '').toLowerCase()
-        return channelType === 'alipay' || providerType === 'alipay'
-      })
-    }
     // 按购物车中商品允许的支付渠道交集过滤
     const items = cartItems.value
     if (items.length > 0) {
@@ -670,7 +663,6 @@ export function useCheckout(options: { buyNow?: boolean; requireAgreement?: bool
 
   const buildOrderPayload = () => ({
     coupon_code: normalizedCouponCode.value || undefined,
-    need_invoice: needInvoice.value || undefined,
     affiliate_code: getAffiliateCode() || undefined,
     affiliate_visitor_key: getAffiliateVisitorKey() || undefined,
     items: buildItemsPayload(),

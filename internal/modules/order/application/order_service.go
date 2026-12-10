@@ -356,19 +356,8 @@ type orderBuildResult struct {
 	AppliedCoupon           *coupondomain.Coupon
 }
 
-var (
-	invoiceFeeRate   = decimal.NewFromFloat(0.08)
-	invoiceMinAmount = decimal.NewFromInt(1000)
-)
-
 func applyInvoiceFee(result *orderBuildResult, needInvoice bool) bool {
-	if result == nil || !needInvoice || result.TotalAmount.LessThan(invoiceMinAmount) {
-		return false
-	}
-	fee := result.TotalAmount.Mul(invoiceFeeRate).Round(2)
-	result.InvoiceFeeAmount = fee
-	result.TotalAmount = result.TotalAmount.Add(fee).Round(2)
-	return true
+	return false
 }
 
 // PreviewOrder 用户订单金额预览
