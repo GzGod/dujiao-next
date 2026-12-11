@@ -1,10 +1,38 @@
 <template>
   <div class="xhome">
     <AnnouncementModal v-if="resellerAnnouncement" v-model:visible="announcementVisible" :announcement="resellerAnnouncement" />
-    <PartnerInvitation v-if="appStore.canAccessResellerConsole" />
+    <PartnerInvitation v-if="appStore.canAccessResellerConsole && hadSeenOnboardingOnLoad && !onboardingVisible" />
     <section class="xshop-intro x-container">
       <div><small class="x-eyebrow">{{ t('xgai.products.eyebrow') }}</small><h1>{{ t('xgai.shop.title') }}</h1><p>{{ t('xgai.shop.description') }}</p></div>
-      <div class="xshop-intro__links"><a :href="appStore.redemptionUrl()" class="x-btn x-btn--primary">{{ t('xgai.nav.redeem') }} <ArrowUpRight /></a><RouterLink :to="userAuthStore.isAuthenticated ? '/me/orders' : '/guest/orders'" class="x-btn">{{ t('xgai.shop.orders') }} <ArrowRight /></RouterLink></div>
+      <div class="xshop-intro__links">
+        <button v-if="!appStore.isResellerOrigin" type="button" class="x-btn xshop-intro__guide" @click="openOnboarding">
+          <Sparkles /> 选配引导
+        </button>
+        <a :href="appStore.redemptionUrl()" class="x-btn x-btn--primary">{{ t('xgai.nav.redeem') }} <ArrowUpRight /></a>
+        <RouterLink :to="userAuthStore.isAuthenticated ? '/me/orders' : '/guest/orders'" class="x-btn">{{ t('xgai.shop.orders') }} <ArrowRight /></RouterLink>
+      </div>
+    </section>
+
+    <!-- 两条业务线 -->
+    <section class="xlines x-container" :aria-label="t('xgai.lines.aria')">
+      <a href="#line-openai" class="xline xline--gpt" @click.prevent="scrollTo('line-openai')">
+        <span class="xline__eyebrow">{{ t('xgai.lines.gptEyebrow') }}</span>
+        <h2>{{ t('xgai.lines.gptTitle') }}</h2>
+        <p>{{ t('xgai.lines.gptDesc') }}</p>
+        <div class="xline__tags">
+          <span v-for="tag in gptTags" :key="tag">{{ tag }}</span>
+        </div>
+        <span class="xline__cta">{{ t('xgai.lines.gptCta') }} <ArrowRight /></span>
+      </a>
+      <a href="#line-mac" class="xline xline--mac" @click.prevent="scrollTo('line-mac')">
+        <span class="xline__eyebrow">{{ t('xgai.lines.macEyebrow') }}</span>
+        <h2>{{ t('xgai.lines.macTitle') }}</h2>
+        <p>{{ t('xgai.lines.macDesc') }}</p>
+        <div class="xline__tags">
+          <span v-for="tag in macTags" :key="tag">{{ tag }}</span>
+        </div>
+        <span class="xline__cta">{{ t('xgai.lines.macCta') }} <ArrowRight /></span>
+      </a>
     </section>
 
     <!-- 首页 Banner（由后台 Banner 管理控制） -->
@@ -36,23 +64,34 @@
 
     <!-- 商品 -->
     <section id="products" class="x-container x-section xprod">
-      <div class="xprod__head">
-        <GlassSegment v-model="filter" :options="filters" :label="t('xgai.products.filter')" />
+      <div class="xprod__intro">
+        <h2 class="x-h2">{{ t('xgai.products.title') }}</h2>
+        <p class="x-lede">{{ t('xgai.products.lede') }}</p>
       </div>
 
       <div v-if="loading" class="xprod__grid">
         <div v-for="n in 6" :key="n" class="xprod__skeleton" />
       </div>
-      <TransitionGroup v-else-if="visibleProducts.length" tag="div" name="glass-cards" appear class="xprod__grid" :key="filter">
-        <XgaiProductCard
-          v-for="product in visibleProducts"
-          :key="product.id"
-          :product="product"
-          :featured="false"
-          @open="goToProduct"
-          @buy="openQuickBuy"
-        />
-      </TransitionGroup>
+      <template v-else-if="productGroups.length">
+        <div
+          v-for="group in productGroups"
+          :id="`line-${group.key}`"
+          :key="group.key"
+          class="xprod__group"
+        >
+          <h3 class="xprod__gtitle">{{ group.title }}</h3>
+          <TransitionGroup tag="div" name="glass-cards" appear class="xprod__grid">
+            <XgaiProductCard
+              v-for="product in group.items"
+              :key="product.id"
+              :product="product"
+              :featured="false"
+              @open="goToProduct"
+              @buy="openQuickBuy"
+            />
+          </TransitionGroup>
+        </div>
+      </template>
       <p v-else class="xprod__empty">{{ t('home.featured.empty') }}</p>
 
       <div class="xprod__help">
@@ -151,7 +190,7 @@
           <p v-if="index !== 2">{{ step.text }}</p>
           <div v-else class="xflow__delivery">
             <div><b>GPT</b><p>{{ t('xgai.process.gptDelivery') }}</p></div>
-            <div><b>Claude</b><p>{{ t('xgai.process.claudeDelivery') }}</p></div>
+            <div><b>Mac</b><p>{{ t('xgai.process.macDelivery') }}</p></div>
           </div>
           <div v-if="index === 2" class="xflow__step-links">
             <a :href="appStore.redemptionUrl()" target="_blank" rel="noopener noreferrer">{{ t('xgai.process.startRedeem') }} ↗</a>
@@ -195,6 +234,15 @@
 
     </details>
 
+    <StorefrontOnboarding
+      v-if="!appStore.isResellerOrigin"
+      v-model:visible="onboardingVisible"
+      :products="products"
+      @select-product="onOnboardingSelectProduct"
+      @filter-category="onOnboardingFilter"
+      @open-checker="onOnboardingChecker"
+    />
+
     <ProductQuickBuy
       inline-checkout
       v-if="quickBuyProduct"
@@ -208,14 +256,15 @@
 
 <script setup lang="ts">
 import PartnerInvitation from './components/PartnerInvitation.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import StorefrontOnboarding from './components/StorefrontOnboarding.vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AnnouncementModal from '@/components/AnnouncementModal.vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
   ArrowRight, ArrowUpRight, ClipboardList, CreditCard, ExternalLink, ListChecks, PackageCheck,
-  ScanSearch, ShieldCheck, Wallet,
+  ScanSearch, ShieldCheck, Sparkles, Wallet,
 } from 'lucide-vue-next'
 import { bannerAPI, productAPI } from '../../api'
 import { getImageUrl } from '../../utils/image'
@@ -225,7 +274,6 @@ import { useLocalized } from '../../composables/useProduct'
 import { usePageSeo } from '../../composables/usePageSeo'
 import ProductQuickBuy from '../../components/ProductQuickBuy.vue'
 import XgaiProductCard from './components/XgaiProductCard.vue'
-import GlassSegment from './components/GlassSegment.vue'
 import './styles/glass-commerce.css'
 import { storefrontGroup, sortByBrandThenPrice } from '../../utils/aiBrand'
 import { maskEmail, parseChatgptSession, type PlanKind, type SessionCheckError, type SessionCheckResult } from '../../utils/chatgptSession'
@@ -256,27 +304,30 @@ usePageSeo({ title: () => t('xgai.seo.title'), description: () => t('xgai.seo.de
 // ---------- 商品 ----------
 const products = ref<any[]>([])
 const loading = ref(true)
-type Filter = 'all' | 'openai' | 'claude' | 'gemini' | 'mac' | 'kyc' | 'ip'
-const filter = ref<Filter>('all')
 const findByTitle = (pattern: RegExp) => products.value.filter(p => pattern.test(getLocalizedText(p.title))).sort((a,b) => Number(a.price_amount)-Number(b.price_amount))[0] || null
-const matchesFilter = (p: any, f: Filter) => f === 'all' || storefrontGroup(p) === f
-const filters = computed(() => {
-  const allTabs: { value: Filter; label: string }[] = [
-    { value: 'all', label: t('xgai.products.allProducts') },
-    { value: 'openai', label: 'ChatGPT' },
-    { value: 'claude', label: 'Claude' },
-    { value: 'gemini', label: 'Gemini' },
-    { value: 'mac', label: 'Mac 租赁' },
-    { value: 'kyc', label: 'KYC' },
-    { value: 'ip', label: 'IP' },
-  ]
-  if (loading.value) return allTabs
-  return allTabs.filter(tab => tab.value === 'all' || products.value.some(p => matchesFilter(p, tab.value)))
+const groupTitle = (key: string, product: any) => {
+  if (key === 'openai') return t('xgai.lines.gptTitle')
+  if (key === 'mac') return t('xgai.lines.macTitle')
+  return getLocalizedText(product?.category?.name) || t('xgai.products.other')
+}
+// 按业务线分组：ChatGPT 代充在前，Mac mini 租赁在后
+const productGroups = computed(() => {
+  const groups: Array<{ key: string; title: string; items: any[] }> = []
+  const index = new Map<string, number>()
+  for (const product of sortByBrandThenPrice(products.value)) {
+    const key = String(storefrontGroup(product) || 'other')
+    let group = groups[index.get(key) ?? -1]
+    if (!group) {
+      group = { key, title: groupTitle(key, product), items: [] }
+      index.set(key, groups.length)
+      groups.push(group)
+    }
+    group.items.push(product)
+  }
+  return groups
 })
-const visibleProducts = computed(() => {
-  const list = products.value.filter(p => matchesFilter(p, filter.value))
-  return sortByBrandThenPrice(list)
-})
+const gptTags = computed(() => t('xgai.lines.gptTags').split('·'))
+const macTags = computed(() => t('xgai.lines.macTags').split('·'))
 const processSteps = computed(() => [
   { icon: ListChecks, title: t('xgai.process.s1t'), text: t('xgai.process.s1') },
   { icon: ClipboardList, title: t('xgai.process.s2t'), text: t('xgai.process.s2') },
@@ -330,7 +381,24 @@ const suggestion = computed(() => {
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString(appStore.locale, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-// ---------- 交互 ----------
+// ---------- 交互 & Onboarding ----------
+const ONBOARDING_SEEN_KEY = 'xgai-onboarding-done-v1'
+const onboardingVisible = ref(false)
+const hadSeenOnboardingOnLoad = ref(true)
+const openOnboarding = () => {
+  onboardingVisible.value = true
+}
+const onOnboardingSelectProduct = async (product: any) => {
+  await nextTick()
+  openQuickBuy(product)
+}
+const onOnboardingFilter = (cat: 'all' | 'openai' | 'mac') => {
+  scrollTo(cat === 'all' ? 'products' : `line-${cat}`)
+}
+const onOnboardingChecker = () => {
+  scrollTo('checker')
+}
+
 const quickBuyProduct = ref<any>(null)
 const quickBuyVisible = ref(false)
 const quickBuySource = ref<HTMLElement | undefined>()
@@ -359,6 +427,16 @@ const bannerHref = (b: any) => {
 }
 
 onMounted(async () => {
+  if (!appStore.isResellerOrigin) {
+    let seen = false
+    try {
+      seen = localStorage.getItem(ONBOARDING_SEEN_KEY) === '1'
+    } catch { /* Storage is optional */ }
+    if (!seen) {
+      hadSeenOnboardingOnLoad.value = false
+      onboardingVisible.value = true
+    }
+  }
   bannerAPI.list({ position: 'home_hero', limit: 10 }).then((res) => {
     const list = res.data?.data
     if (Array.isArray(list) && list.length > 0) {
@@ -381,6 +459,8 @@ onMounted(async () => {
 .xshop-intro h1{font-size:28px;line-height:1.3;margin:8px 0;color:var(--x-ink);letter-spacing:-.025em}
 .xshop-intro p{margin:0;color:var(--x-ink-3);font-size:14px;line-height:1.6}
 .xshop-intro__links{display:flex;gap:12px;flex-shrink:0}.xshop-intro__links .x-btn{border:1px solid var(--x-line)}
+.xshop-intro__guide{background:linear-gradient(135deg,rgba(0,113,227,.08),rgba(99,102,241,.11));color:var(--x-blue);border-color:rgba(0,113,227,.28) !important;box-shadow:0 4px 14px rgba(0,113,227,.08)}
+.xshop-intro__guide:hover{background:linear-gradient(135deg,rgba(0,113,227,.14),rgba(99,102,241,.18));box-shadow:0 8px 20px rgba(0,113,227,.15);transform:translateY(-1px)}
 .xbanner{margin-top:20px;position:relative}
 .xbanner__link{display:block;border-radius:18px;overflow:hidden;border:1px solid var(--x-line);transition:border-color .25s,transform .25s}
 .xbanner__link:hover{border-color:var(--x-blue)}
@@ -388,11 +468,23 @@ onMounted(async () => {
 .xbanner__dots{display:flex;justify-content:center;gap:6px;margin-top:10px}
 .xbanner__dots button{width:8px;height:8px;border-radius:999px;border:0;padding:0;background:var(--x-line);cursor:pointer;transition:width .2s,background .2s}
 .xbanner__dots button.is-active{width:22px;background:var(--x-blue)}
-.xhome .xprod{padding-block:24px 32px}.xhome .xprod__head{margin-bottom:20px;display:flex;justify-content:flex-start}.xhome .xprod__grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.xhome .xprod{padding-block:24px 32px}.xhome .xprod__intro{margin-bottom:18px}.xhome .xprod__intro .x-h2{margin:0 0 6px}.xhome .xprod__intro .x-lede{margin:0}.xhome .xprod__group+.xprod__group{margin-top:28px}.xhome .xprod__gtitle{margin:0 0 12px;font-size:18px;line-height:1.4;color:var(--x-ink);letter-spacing:-.01em}.xhome .xprod__grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.xlines{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.xline{position:relative;display:flex;flex-direction:column;gap:10px;padding:24px;border:1px solid var(--x-line);border-radius:var(--x-r-lg);background:var(--x-surface);color:inherit;text-decoration:none;overflow:hidden;transition:border-color .25s var(--x-ease),box-shadow .25s var(--x-ease),transform .25s var(--x-ease)}
+.xline::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,var(--x-blue),rgba(0,113,227,0))}
+.xline--mac::before{background:linear-gradient(90deg,#64748b,rgba(100,116,139,0))}
+.xline:hover{border-color:var(--x-blue);box-shadow:0 12px 32px rgba(0,70,150,.10);transform:translateY(-2px)}
+.xline__eyebrow{font-size:11px;font-weight:600;letter-spacing:.12em;color:var(--x-ink-3)}
+.xline h2{margin:0;font-size:22px;line-height:1.3;letter-spacing:-.02em;color:var(--x-ink)}
+.xline p{margin:0;color:var(--x-ink-3);font-size:14px;line-height:1.6}
+.xline__tags{display:flex;flex-wrap:wrap;gap:8px}
+.xline__tags span{padding:4px 10px;border-radius:var(--x-r-pill);background:var(--x-bg-alt);color:var(--x-ink-2);font-size:12px}
+.xline__cta{display:inline-flex;align-items:center;gap:6px;margin-top:auto;padding-top:6px;color:var(--x-blue);font-size:14px;font-weight:600}
+.xline__cta svg{width:16px;height:16px}
 .xhome :deep(.xpc){height:340px;min-height:340px;padding:20px;background:var(--x-surface);box-shadow:none;transition:border-color .3s,box-shadow .3s}.xhome :deep(.xpc:hover){transform:none;box-shadow:none;border-color:var(--x-blue)}
 .xhome :deep(.xpc--expanded){box-shadow:0 12px 32px rgba(0,70,150,.12);border-color:var(--x-blue)}.xhome :deep(.xpc__name b){font-size:16px;line-height:1.5;white-space:normal;overflow:visible;text-overflow:clip}.xhome :deep(.xpc__brand){align-items:flex-start;min-height:96px}.xhome :deep(.xpc__price strong){font-size:30px}
 .xshop-help{padding-block:20px 40px}.xshop-help>summary{cursor:pointer;color:var(--x-ink-2);font-size:14px;padding:16px 0;border-top:1px solid var(--x-line)}
 @media(max-width:1100px){.xhome .xprod__grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:760px){.xshop-intro{align-items:flex-start;flex-direction:column;margin-top:8px;padding-block:20px}.xshop-intro h1{font-size:24px}.xhome .xprod__grid{grid-template-columns:repeat(2,minmax(0,1fr))}.xhome :deep(.xpc){padding:16px}.xshop-intro__links{flex-wrap:wrap}}
+@media(max-width:760px){.xlines{grid-template-columns:1fr}.xshop-intro{align-items:flex-start;flex-direction:column;margin-top:8px;padding-block:20px}.xshop-intro h1{font-size:24px}.xhome .xprod__grid{grid-template-columns:repeat(2,minmax(0,1fr))}.xhome :deep(.xpc){padding:16px}.xshop-intro__links{flex-wrap:wrap}}
 @media(max-width:440px){.xhome .xprod__grid{grid-template-columns:1fr}.xshop-intro h1{font-size:22px}}
 </style>
