@@ -325,7 +325,7 @@ func New(config, products, product, post gin.HandlerFunc, sources ...gin.Handler
 			page.Canonical += "?lang=" + url.QueryEscape(lang)
 		}
 		page.JSONLD = structuredPage(page, base, name, path, lang)
-		page.Content = `<main class="seo-document"><nav>` + link("/", name) + " · " + link("/products", tr("m6")) + `</nav>` + content + `</main><style>.seo-document{max-width:900px;margin:40px auto;padding:24px;font:16px/1.8 system-ui;color:#202124;background:#fff;border-radius:20px}.dark .seo-document{background:#0b0b0b;color:#eee}.dark .seo-document a{color:#86b7ff}.seo-document h1{font-size:30px;line-height:1.4}.seo-document h2{margin-top:30px}.seo-document a{color:#1764c0;text-decoration:underline}.seo-document li{margin:12px 0}</style>`
+		page.Content = `<main class="seo-document"><nav>` + link("/", name) + " · " + link("/products", tr("m6")) + `</nav>` + content + `</main><style>.seo-document{position:fixed;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;opacity:0;pointer-events:none}</style>`
 		return page, nil
 	}
 }

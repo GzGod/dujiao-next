@@ -2018,7 +2018,7 @@
     },
     "shop": {
       "title": "Choose your product",
-      "description": "GPT top-ups for your own account and manually delivered Claude accounts. Buy with an email and order password.",
+      "description": "GPT top-ups for your own account, plus dedicated Mac mini rentals with direct UU remote access. Buy with an email and order password.",
       "orders": "Find order",
       "help": "Purchase steps, account check and help"
     },
@@ -2026,9 +2026,22 @@
       "light": "Switch to light mode",
       "dark": "Switch to dark mode"
     },
+    "lines": {
+      "aria": "Product lines",
+      "gptEyebrow": "OPENAI",
+      "gptTitle": "ChatGPT top-ups",
+      "gptDesc": "Top up your own account, then redeem your code in a few steps.",
+      "gptTags": "Instant top-up·Direct to your account·1-month warranty",
+      "gptCta": "Browse GPT plans",
+      "macEyebrow": "MAC RENTAL",
+      "macTitle": "Mac mini rental",
+      "macDesc": "A dedicated physical Mac mini with direct UU remote access, billed from delivery.",
+      "macTags": "Physical machine·UU remote access·Billed after delivery",
+      "macCta": "Browse Mac models"
+    },
     "seo": {
-      "title": "ChatGPT top-ups and Claude accounts",
-      "description": "Explore GPT subscription top-ups and Claude accounts from XUEGAOAI, with product pricing, delivery instructions, redemption guides and support information."
+      "title": "ChatGPT top-ups and Mac mini rentals",
+      "description": "XUEGAOAI offers GPT subscription top-ups and dedicated Mac mini rental, with online checkout and manual delivery. See pricing, delivery methods, redemption guides and support."
     },
     "nav": {
       "redeem": "Redeem code",
@@ -2085,7 +2098,7 @@
       "allProducts": "All products",
       "eyebrow": "Plans",
       "title": "Clear prices, no guesswork",
-      "lede": "GPT plans first, each family from lowest price. GPT tops up your own account; Claude is delivered as a separate account.",
+      "lede": "GPT plans first, each family from lowest price. GPT tops up your own account; Mac is a dedicated physical machine.",
       "filter": "Filter products",
       "all": "All plans",
       "other": "Other",
@@ -2097,7 +2110,8 @@
       "popular": "Top pick",
       "official": "Official ≈ ¥{cny}",
       "save": "Save ¥{amount} vs official",
-      "choose": "Choose this plan"
+      "choose": "Choose this plan",
+      "priceQuote": "Prorated"
     },
     "checker": {
       "eyebrow": "ACCOUNT CHECK",
@@ -2112,13 +2126,13 @@
     "process": {
       "eyebrow": "HOW IT WORKS",
       "title": "Your top-up, in four clear steps",
-      "lede": "Redeem GPT codes to start your top-up. Contact support for Claude accounts. Payment success does not mean your subscription is active.",
+      "lede": "Redeem GPT codes to start your top-up. Mac rentals are provisioned by support after payment. Payment success does not mean your subscription is active.",
       "s1t": "Choose your plan",
       "s1": "Check delivery details, enter your email and order password, and save your order number.",
       "s2t": "Complete payment",
       "s2": "Return to your order to check payment status. Charged but no update? Contact support first.",
       "s3t": "Collect and activate",
-      "s3": "GPT: collect your code from the order, open the redemption page, verify it and submit the required details. Claude: contact Telegram support after payment for delivery.",
+      "s3": "GPT: collect your code from the order, open the redemption page, verify it and submit the required details. Mac: contact Telegram support after payment to get your machine provisioned and receive connection details.",
       "s4t": "Confirm activation",
       "s4": "Check redemption progress, then sign in to confirm your plan is active. A delivered code or accepted submission is not a completed top-up.",
       "helpTitle": "Need a hand? We can help",
@@ -2128,7 +2142,7 @@
       "support": "Contact Telegram support",
       "progress": "Check redemption progress",
       "gptDelivery": "Collect your code, verify it and submit the required details.",
-      "claudeDelivery": "Contact TG support after paying for manual account delivery.",
+      "macDelivery": "Contact TG support after paying to provision it and get remote access.",
       "startRedeem": "Redeem GPT code",
       "guide": "Full top-up guide"
     },

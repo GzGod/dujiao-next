@@ -2018,7 +2018,7 @@
     },
     "shop": {
       "title": "選擇商品，直接下單",
-      "description": "GPT 儲值到自己的帳號，Claude 成品帳號人工交付。免註冊，留下信箱和查單密碼即可購買。",
+      "description": "GPT 儲值到自己的帳號，Mac mini 雲端真機物理獨享、UU 遠端直連。免註冊，留下信箱和查單密碼即可購買。",
       "orders": "查詢訂單",
       "help": "購買流程、帳號檢測與常見說明"
     },
@@ -2026,9 +2026,22 @@
       "light": "切換至日間模式",
       "dark": "切換至夜間模式"
     },
+    "lines": {
+      "aria": "兩條業務線",
+      "gptEyebrow": "OPENAI",
+      "gptTitle": "ChatGPT 代充",
+      "gptDesc": "儲值到你自己的帳號，付款後領取核銷碼自助提交。",
+      "gptTags": "自動秒充·獨享直充·質保一個月",
+      "gptCta": "查看 GPT 方案",
+      "macEyebrow": "MAC RENTAL",
+      "macTitle": "Mac mini 租賃",
+      "macDesc": "獨享實體真機，UU 遠端直連，交付後開始計租。",
+      "macTags": "實體真機·UU 遠端直連·交付後計租",
+      "macCta": "查看 Mac 機型"
+    },
     "seo": {
-      "title": "ChatGPT 儲值與 Claude 成品帳號",
-      "description": "雪糕 AI 提供 GPT 會員儲值及 Claude 成品帳號。查看商品價格、交付方式、核銷教學與售後處理說明。"
+      "title": "ChatGPT 儲值與 Mac 雲端真機租賃",
+      "description": "雪糕 AI 提供 GPT 會員儲值與獨享 Mac mini 雲端真機租賃，支援線上訂購與人工交付。查看價格、交付方式、核銷教學與售後說明。"
     },
     "nav": {
       "redeem": "兌換核銷",
@@ -2085,7 +2098,7 @@
       "allProducts": "全部商品",
       "eyebrow": "會員方案",
       "title": "價格清楚，選擇不用猜",
-      "lede": "GPT 系列在前，同系列按價格由低到高。GPT 為自有帳號儲值，Claude 為獨立成品帳號。",
+      "lede": "GPT 系列在前，同系列按價格由低到高。GPT 為自有帳號儲值，Mac 為獨享實體真機。",
       "filter": "商品篩選",
       "all": "全部方案",
       "other": "其他",
@@ -2097,7 +2110,8 @@
       "popular": "主力推薦",
       "official": "官方約 ¥{cny}",
       "save": "比官方省 ¥{amount}",
-      "choose": "選擇這個方案"
+      "choose": "選擇這個方案",
+      "priceQuote": "按差價"
     },
     "checker": {
       "eyebrow": "ACCOUNT CHECK",
@@ -2112,13 +2126,13 @@
     "process": {
       "eyebrow": "HOW IT WORKS",
       "title": "四步完成，儲值不迷路",
-      "lede": "GPT 儲值需要核銷，Claude 成品帳號需要聯絡客服交付。付款成功不代表儲值完成。",
+      "lede": "GPT 儲值需要核銷，Mac 雲端真機付款後由客服開通並交付連線方式。付款成功不代表儲值完成。",
       "s1t": "選擇方案",
       "s1": "確認商品與交付方式，填寫信箱及查單密碼，保存訂單號。",
       "s2t": "完成付款",
       "s2": "付款後返回訂單確認狀態。已扣款但狀態未更新？先聯絡客服核對。",
       "s3t": "領取並使用",
-      "s3": "GPT：在訂單中領取核銷碼，進入核銷頁，依提示驗碼、填寫資料並提交。Claude：付款後聯絡 Telegram 客服交付。",
+      "s3": "GPT：在訂單中領取核銷碼，進入核銷頁，依提示驗碼、填寫資料並提交。Mac：付款後聯絡 Telegram 客服開通並領取連線資訊。",
       "s4t": "確認到帳",
       "s4": "提交後查詢核銷進度，登入帳號確認方案生效。發碼、提交資料均不代表儲值完成。",
       "helpTitle": "遇到問題？我們幫你處理",
@@ -2128,7 +2142,7 @@
       "support": "聯絡 Telegram 客服",
       "progress": "查詢核銷進度",
       "gptDelivery": "領取核銷碼，依提示驗碼並提交資料。",
-      "claudeDelivery": "付款後聯絡 TG 客服，人工交付帳號。",
+      "macDelivery": "付款後聯絡 TG 客服開通，領取遠端連線資訊。",
       "startRedeem": "GPT 去核銷",
       "guide": "完整儲值教學"
     },

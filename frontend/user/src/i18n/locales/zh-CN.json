@@ -2018,7 +2018,7 @@
     },
     "shop": {
       "title": "选择商品，直接下单",
-      "description": "GPT 充值到自己的账号，Claude 成品号人工交付。免注册，留邮箱和查单密码即可购买。",
+      "description": "GPT 充值到自己的账号，Mac mini 云真机物理独享、UU 远程直连。免注册，留邮箱和查单密码即可购买。",
       "orders": "查询订单",
       "help": "购买流程、账号检测与常见帮助"
     },
@@ -2026,9 +2026,22 @@
       "light": "切换到日间模式",
       "dark": "切换到夜间模式"
     },
+    "lines": {
+      "aria": "两条业务线",
+      "gptEyebrow": "OPENAI",
+      "gptTitle": "ChatGPT 代充",
+      "gptDesc": "充值到你自己的账号，付款后领取核销码自助提交。",
+      "gptTags": "自动秒充·独享直充·质保一个月",
+      "gptCta": "查看 GPT 套餐",
+      "macEyebrow": "MAC RENTAL",
+      "macTitle": "Mac mini 租赁",
+      "macDesc": "独享物理真机，UU 远程直连，交付后开始计租。",
+      "macTags": "物理真机·UU 远程直连·交付后计租",
+      "macCta": "查看 Mac 机型"
+    },
     "seo": {
-      "title": "ChatGPT 充值与 Claude 成品号",
-      "description": "雪糕 AI 提供 GPT 会员充值及 Claude 成品号。查看商品价格、交付方式、核销教程和售后处理说明。"
+      "title": "ChatGPT 充值与 Mac 云真机租赁",
+      "description": "雪糕 AI 提供 GPT 会员充值与独享 Mac mini 云真机租赁，支持在线下单和人工交付。查看价格、交付方式、核销教程和售后说明。"
     },
     "nav": {
       "redeem": "兑换核销",
@@ -2085,7 +2098,7 @@
       "allProducts": "全部商品",
       "eyebrow": "会员套餐",
       "title": "价格清楚，选择不用猜",
-      "lede": "GPT 系列在前，同系列按价格从低到高。GPT 为自有账号充值，Claude 为独立成品号。",
+      "lede": "GPT 系列在前，同系列按价格从低到高。GPT 为自有账号充值，Mac 为独享物理真机。",
       "filter": "商品筛选",
       "all": "全部套餐",
       "other": "其他",
@@ -2097,7 +2110,8 @@
       "popular": "主力推荐",
       "official": "官方约 ¥{cny}",
       "save": "比官方省 ¥{amount}",
-      "choose": "选择这个套餐"
+      "choose": "选择这个套餐",
+      "priceQuote": "按差价"
     },
     "checker": {
       "eyebrow": "ACCOUNT CHECK",
@@ -2112,13 +2126,13 @@
     "process": {
       "eyebrow": "HOW IT WORKS",
       "title": "四步完成，充值不迷路",
-      "lede": "GPT 充值需要核销，Claude 成品号需要联系客服交付。付款成功不代表充值完成。",
+      "lede": "GPT 充值需要核销，Mac 云真机付款后由客服开通并交付连接方式。付款成功不代表充值完成。",
       "s1t": "选择套餐",
       "s1": "确认商品和交付方式，填写邮箱与查单密码，保存订单号。",
       "s2t": "完成付款",
       "s2": "付款后返回订单确认状态。已扣款但状态未更新？先联系客服核对。",
       "s3t": "领取并使用",
-      "s3": "GPT：在订单中领取核销码，进入核销页，按提示验码、填写资料并提交。Claude：付款后联系 Telegram 客服交付。",
+      "s3": "GPT：在订单中领取核销码，进入核销页，按提示验码、填写资料并提交。Mac：付款后联系 Telegram 客服开通并领取连接信息。",
       "s4t": "确认到账",
       "s4": "提交后查询核销进度，登录账号确认套餐生效。发码、提交资料均不代表充值完成。",
       "helpTitle": "遇到问题？我们帮你处理",
@@ -2128,7 +2142,7 @@
       "support": "联系 Telegram 客服",
       "progress": "查询核销进度",
       "gptDelivery": "领取核销码，按提示验码并提交资料。",
-      "claudeDelivery": "付款后联系 TG 客服，人工交付账号。",
+      "macDelivery": "付款后联系 TG 客服开通，领取远程连接信息。",
       "startRedeem": "GPT 去核销",
       "guide": "完整充值教程"
     },
