@@ -154,7 +154,7 @@ func (r *Store) SumLedgerAmountByOrderAndType(orderID uint, ledgerType string) (
 	}
 	var total decimal.Decimal
 	err := r.db.Model(&resellerdomain.LedgerEntry{}).
-		Where("order_id = ? AND type = ? AND deleted_at IS NULL", orderID, ledgerType).
+		Where("order_id = ? AND type = ? AND status <> ? AND deleted_at IS NULL", orderID, ledgerType, resellerdomain.LedgerStatusCanceled).
 		Select("COALESCE(SUM(amount), 0)").
 		Scan(&total).Error
 	if err != nil {

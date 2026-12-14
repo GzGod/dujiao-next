@@ -93,7 +93,19 @@ func (s *AccountingLedgerService) HandleRefundDeduct(
 	if !snapshot.ProfitEligible {
 		return nil
 	}
-	profit := snapshot.ProfitAmount.Decimal.Round(2)
+	profitEntry, err := store.GetLedgerEntryByIdempotencyKey(fmt.Sprintf("order_profit:%d", order.ID))
+	if err != nil {
+		return err
+	}
+	// 风控暂停等场景可能只有预计利润，未入账时不能扣减余额。
+	if profitEntry == nil || profitEntry.Status == resellerdomain.LedgerStatusCanceled {
+		return nil
+	}
+	// 部分提现会拆分原流水，按整单有效利润汇总。
+	profit, err := store.SumLedgerAmountByOrderAndType(order.ID, resellerdomain.LedgerTypeOrderProfit)
+	if err != nil {
+		return err
+	}
 	if profit.LessThanOrEqual(decimal.Zero) {
 		return nil
 	}
@@ -161,11 +173,7 @@ func (s *AccountingLedgerService) HandleRefundDeduct(
 
 	deductStatus := resellerdomain.LedgerStatusAvailable
 	var deductAvailableAt *time.Time
-	profitEntry, err := store.GetLedgerEntryByIdempotencyKey(fmt.Sprintf("order_profit:%d", order.ID))
-	if err != nil {
-		return err
-	}
-	if profitEntry != nil && profitEntry.Status == resellerdomain.LedgerStatusPendingConfirm {
+	if profitEntry.Status == resellerdomain.LedgerStatusPendingConfirm {
 		deductStatus = resellerdomain.LedgerStatusPendingConfirm
 		if profitEntry.AvailableAt != nil {
 			deductAvailableAt = profitEntry.AvailableAt

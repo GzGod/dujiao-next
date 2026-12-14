@@ -517,6 +517,64 @@ func TestResellerAccountingRefundDeductUsesSnapshotItems(t *testing.T) {
 	}
 }
 
+func TestResellerAccountingRefundDeductSkipsUnpostedProfit(t *testing.T) {
+	db := openResellerAccountingServiceTestDB(t)
+	order, _, _ := seedPaidResellerOrderSnapshot(t, db, true)
+	repo := resellergormstore.New(db)
+	svc := newResellerAccountingTestHarness(repo, 7)
+	refundRecord := orderdomain.OrderRefundRecord{UserID: order.UserID, OrderID: order.ID, Type: constants.OrderRefundTypeManual, Amount: order.TotalAmount, Currency: "USD"}
+	if err := db.Create(&refundRecord).Error; err != nil {
+		t.Fatalf("create refund record failed: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			return svc.ledger.HandleRefundDeduct(svc.store.BindTx(tx), &order, &refundRecord, decimal.Zero)
+		}); err != nil {
+			t.Fatalf("refund deduct attempt %d failed: %v", i+1, err)
+		}
+	}
+	var count int64
+	if err := db.Model(&resellerdomain.LedgerEntry{}).Where("type = ?", resellerdomain.LedgerTypeRefundDeduct).Count(&count).Error; err != nil {
+		t.Fatalf("count deduct failed: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("expected no refund deduction before credit, got %d", count)
+	}
+}
+
+func TestResellerAccountingRefundDeductAfterSplit(t *testing.T) {
+	db := openResellerAccountingServiceTestDB(t)
+	order, payment, snapshot := seedPaidResellerOrderSnapshot(t, db, true)
+	repo := resellergormstore.New(db)
+	svc := newResellerAccountingTestHarness(repo, 0)
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		return svc.ledger.PostOrderProfit(svc.store.BindTx(tx), &order, &payment)
+	}); err != nil {
+		t.Fatalf("post profit failed: %v", err)
+	}
+	if _, err := svc.ledger.ConfirmDueLedgerEntries(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.withdraw.ApplyWithdraw(snapshot.ResellerID, resellercontract.WithdrawApplyInput{
+		Amount: decimal.NewFromInt(10), Currency: "USD", Channel: "usdt", Account: "test",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	refund := orderdomain.OrderRefundRecord{OrderID: order.ID, Type: constants.OrderRefundTypeManual, Amount: snapshot.ResellerAmount, Currency: "USD"}
+	if err := db.Create(&refund).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		return svc.ledger.HandleRefundDeduct(svc.store.BindTx(tx), &order, &refund, decimal.Zero)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	total, err := repo.SumLedgerAmountByOrderAndType(order.ID, resellerdomain.LedgerTypeRefundDeduct)
+	if err != nil || !total.Equal(decimal.NewFromInt(-30)) {
+		t.Fatalf("expected full reversal after split, got %s, err %v", total, err)
+	}
+}
+
 func TestResellerAccountingRefundDeductIsIdempotent(t *testing.T) {
 	db := openResellerAccountingServiceTestDB(t)
 	order, payment, _ := seedPaidResellerOrderSnapshot(t, db, true)
