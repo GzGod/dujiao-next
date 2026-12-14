@@ -1,4 +1,12 @@
 {
+  "paymentChallenge": {
+    "title": "Verify before payment",
+    "code": "Enter the 6 digits shown",
+    "continue": "Continue to payment",
+    "busy": "Verification is already in progress.",
+    "failed": "Verification failed. Please try again.",
+    "cancelled": "Payment verification cancelled."
+  },
   "storefrontSetup": {
     "title": "Set up your storefront",
     "look": "Appearance",
@@ -1290,7 +1298,9 @@
     }
   },
   "payment": {
-    "qrIssueWaiting": "Waiting for the payment provider to confirm expiry before replacing the code.",
+    "qrIssueWaiting": "A new code is available only after the provider confirms expiry. If you have paid, do not pay again.",
+    "qrReplace": "Get a new payment code",
+    "qrReplaceFailed": "Unable to get a new code. Please try again later.",
     "qrIssuePaused": "New codes are paused while payment is checked.",
     "ipDeliveryHint": "Payment confirmed. Contact Telegram support with your order number to receive your US residential IP.",
     "inlineGmCashier": "GMwallet network and token checkout",

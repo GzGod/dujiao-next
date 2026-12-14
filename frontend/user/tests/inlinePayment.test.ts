@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { inlinePayableAmount, shouldRefreshInlineOrder, embeddedGmCashierUrl } from '../src/utils/inlinePayment.ts'
+import { canRequestReplacement, inlinePayableAmount, shouldRefreshInlineOrder, embeddedGmCashierUrl } from '../src/utils/inlinePayment.ts'
 import { isKycServiceProduct } from '../src/utils/aiBrand.ts'
 
 test('shows the actual online amount after wallet deductions and fees, in settlement currency', () => {
@@ -42,4 +42,12 @@ test('parent order detects GPT items from children and keeps checking delivered 
   assert.equal(inlineOrderItems({items: [], children: [{items: [{title:'GPT Pro 200'}]}]})[0].title, 'GPT Pro 200')
   assert.equal(shouldRefreshInlineOrder({status:'delivered'}, true, false, false), true)
   assert.equal(shouldRefreshInlineOrder({status:'delivered'}, true, true, false), false)
+})
+
+test('only the first two QR reports on a pending order allow manual replacement', () => {
+  for (const count of [1, 2]) assert.ok(canRequestReplacement('pending_payment', count))
+  for (const count of [0, 3, 4]) assert.ok(!canRequestReplacement('pending_payment', count))
+  for (const status of [undefined, 'paid', 'processing', 'canceled', 'expired', 'refunded']) {
+    assert.ok(!canRequestReplacement(status, 1))
+  }
 })

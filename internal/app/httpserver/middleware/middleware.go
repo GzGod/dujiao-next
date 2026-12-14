@@ -49,7 +49,7 @@ func CORSMiddleware(cfg config.CORSConfig) gin.HandlerFunc {
 		allowedHeaders = config.DefaultCORSAllowedHeaders()
 	}
 	methodsHeader := strings.Join(allowedMethods, ", ")
-	headersHeader := strings.Join(allowedHeaders, ", ")
+	headersHeader := strings.Join(allowedHeaders, ", ") + ", X-Payment-Turnstile, X-Payment-Image-Id, X-Payment-Image-Answer"
 
 	return func(c *gin.Context) {
 		origin := c.GetHeader("Origin")

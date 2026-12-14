@@ -10,8 +10,15 @@
       <div v-if="paid && deliveryUnderReview" class="inline-pay__result" key="review"><Clock3 /><DeliveryReviewNotice :order-no="result.order_no" /></div>
       <div v-else-if="paid && isSms" class="inline-pay__result inline-pay__result--sms" key="paid-sms"><HeroSmsCard :order="smsOrder" compact /></div>
       <div v-else-if="paid" class="inline-pay__result" key="paid"><CheckCircle2 /><p>{{ t(isIp ? 'payment.ipDeliveryHint' : isClaude ? 'payment.claudeBotHint' : isGpt ? (deliveryCode ? 'payment.gptRedeemHint' : 'payment.gptDeliveryPending') : 'payment.inlineSuccessHint') }}</p><template v-if="isGpt && deliveryCode"><code class="inline-pay__code">{{ deliveryCode }}</code><button type="button" class="x-btn x-btn--ghost" @click="copyCode">{{ t(codeCopied ? 'payment.gptCodeCopied' : 'payment.gptCopyCode') }}</button></template><a v-if="isGpt" :href="appStore.redemptionUrl()" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('payment.gptRedeemOpen') }} →</a><a v-if="isIp && ipSupportUrl" :href="ipSupportUrl" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('floatingSupport.title') }} →</a><a v-if="isClaude && botUrl" :href="botUrl" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('payment.claudeBotOpen') }} →</a><button v-else-if="isClaude" type="button" class="x-btn x-btn--primary" :disabled="botLoading" @click="loadBot">{{ t(botLoading ? 'common.loading' : 'payment.claudeBotRetry') }}</button></div>
-      <div v-else-if="waitingForExpiry" class="inline-pay__result" key="qr-review"><Clock3 /><p>{{ t(gestureCount >= 3 ? 'payment.qrIssuePaused' : 'payment.qrIssueWaiting') }}</p></div>
       <div v-else-if="expired" class="inline-pay__result" key="expired"><Clock3 /><p>{{ t('payment.orderExpired') }}</p></div>
+      <div v-else-if="waitingForExpiry" class="inline-pay__result" key="qr-review">
+        <Clock3 />
+        <p>{{ t(gestureCount >= 3 ? 'payment.qrIssuePaused' : 'payment.qrIssueWaiting') }}</p>
+        <button v-if="canReplace" type="button" class="x-btn x-btn--primary" :disabled="rotating" @click="requestReplacement">
+          {{ t(rotating ? 'common.loading' : 'payment.qrReplace') }}
+        </button>
+        <p v-if="canReplace && rotationError" class="inline-pay__error">{{ rotationError }}</p>
+      </div>
       <div v-else-if="isRedirect && payUrl" class="inline-pay__result" key="redirect"><ExternalLink /><p>{{ t('payment.redirectTip') }}</p><a :href="payUrl" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('payment.inlineOpenCashier') }} →</a></div>
       <div v-else-if="qr" class="inline-pay__qr" key="qr"><img @contextmenu.prevent="recordGesture" @dragstart.prevent="recordGesture" :src="qr" :alt="t('payment.inlineScan')" @load="emit('ready')" /><span>{{ t('payment.inlineWaiting') }}</span></div>
       <div v-else class="inline-pay__result" key="error"><AlertCircle /><p>{{ result.payment_error || t('payment.inlineUnavailable') }}</p></div>
@@ -21,7 +28,7 @@
 
     <p v-if="refreshError" class="inline-pay__error">{{ t('payment.inlineRefreshError') }}</p>
     <div class="inline-pay__actions">
-    <a v-if="payUrl && !isRedirect && !qr && !paid && !expired" :href="payUrl" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('payment.inlineOpenCashier') }} <ExternalLink :size="15" /></a>
+    <a v-if="!waitingForExpiry && payUrl && !isRedirect && !qr && !paid && !expired" :href="payUrl" target="_blank" rel="noopener noreferrer" class="x-btn x-btn--primary">{{ t('payment.inlineOpenCashier') }} <ExternalLink :size="15" /></a>
     <button type="button" class="x-btn x-btn--ghost" :disabled="refreshing" @click="refresh">{{ t('payment.refreshStatus') }}</button>
     </div>
     <RouterLink :to="orderLink" class="x-link">{{ t('payment.inlineViewOrder') }} →</RouterLink>
@@ -37,7 +44,7 @@ import GmInlineCashier from './GmInlineCashier.vue'
 import HeroSmsCard from '../../../components/order/HeroSmsCard.vue'
 import { embeddedGmCashierUrl } from '../../../utils/inlinePayment'
 import { resolvePaymentPresentationMode } from '../../../utils/paymentResumePolicy'
-import { inlinePayableAmount, shouldRefreshInlineOrder, inlineOrderItems } from '../../../utils/inlinePayment'
+import { inlinePayableAmount, shouldRefreshInlineOrder, inlineOrderItems, canRequestReplacement } from '../../../utils/inlinePayment'
 import { CheckCircle2, Clock3, AlertCircle, ExternalLink } from 'lucide-vue-next'
 import { guestOrderAPI, userOrderAPI, paymentAPI } from '../../../api'
 import { useTheme } from '../../../utils/theme'
@@ -59,21 +66,33 @@ const { theme } = useTheme()
 const payment = ref<any>(props.result.payment || props.result)
 const gestureCount = ref(0)
 const waitingForExpiry = ref(false)
-let rotating = false
-let nextCheck = 0
-const rotateWhenExpired = async () => {
-  if (!waitingForExpiry.value || rotating || disposed || paid.value || expired.value || gestureCount.value >= 3 || Date.now() < nextCheck) return
-  nextCheck = Date.now() + 15000
-  rotating = true
+const rotating = ref(false)
+const rotationError = ref('')
+const canReplace = computed(() => waitingForExpiry.value && !paid.value && !expired.value &&
+  canRequestReplacement(order.value?.status, gestureCount.value))
+
+// Only a deliberate click may start a fresh payment challenge. The server confirms old-code expiry.
+const requestReplacement = async () => {
+  if (rotating.value || disposed || !canReplace.value) return
+  rotating.value = true
+  rotationError.value = ''
   try {
     const payload = { order_no: props.result.order_no, channel_id: currentChannelId.value, use_balance: Number(order.value?.wallet_paid_amount || 0) > 0 }
     const response = props.guest ? await guestOrderAPI.createPayment({ ...payload, email: props.email, order_password: props.password }) : await paymentAPI.create(payload)
-    if (!disposed && response.data.data?.payment_id) {
-      payment.value = response.data.data
-      waitingForExpiry.value = false
+    if (disposed || !canReplace.value) return
+    const replacement = response.data.data
+    if (!replacement?.payment_id || replacement.payment_id === (payment.value.payment_id || payment.value.id)) {
+      rotationError.value = t('payment.qrReplaceFailed')
+      return
     }
-  } catch { /* The gateway may still accept the previous QR. */ }
-  finally { rotating = false }
+    qr.value = ''
+    payment.value = replacement
+    waitingForExpiry.value = false
+  } catch (err) {
+    if (!disposed) rotationError.value = err instanceof Error && err.message ? err.message : t('payment.qrReplaceFailed')
+  } finally {
+    rotating.value = false
+  }
 }
 let lastGestureAt = -Infinity
 const recordGesture = async (event: Event) => {
@@ -168,7 +187,7 @@ onMounted(async () => {
   if (paid.value || expired.value || !payUrl.value && !payment.value.qr_code) emit('ready')
   await refresh()
   if (disposed) return
-  timer = setInterval(() => { now.value = Date.now(); void rotateWhenExpired(); if (shouldRefreshInlineOrder(order.value, isGpt.value, Boolean(deliveryCode.value), expired.value)) void refresh() }, 2000)
+  timer = setInterval(() => { now.value = Date.now(); if (shouldRefreshInlineOrder(order.value, isGpt.value, Boolean(deliveryCode.value), expired.value)) void refresh() }, 2000)
 })
 onBeforeUnmount(() => { disposed = true; clearInterval(timer) })
 </script>

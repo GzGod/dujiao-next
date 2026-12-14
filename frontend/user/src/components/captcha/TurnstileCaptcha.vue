@@ -3,6 +3,8 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 interface TurnstileRenderOptions {
   sitekey: string
+  action?: string
+  size?: 'flexible'
   theme?: 'auto' | 'light' | 'dark'
   callback?: (token: string) => void
   'expired-callback'?: () => void
@@ -24,10 +26,12 @@ declare global {
 const props = defineProps<{
   modelValue?: string
   siteKey: string
+  action?: string
 }>()
 
 const emit = defineEmits<{
   (event: 'update:modelValue', value: string): void
+  (event: 'unavailable'): void
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -51,7 +55,10 @@ const loadScript = async () => {
       script.defer = true
       script.dataset.turnstile = '1'
       script.onload = () => resolve()
-      script.onerror = () => reject(new Error('failed to load turnstile script'))
+      script.onerror = () => {
+        script.remove()
+        reject(new Error('failed to load turnstile script'))
+      }
       document.head.appendChild(script)
     })
   }
@@ -75,10 +82,14 @@ const renderWidget = async () => {
   containerRef.value.innerHTML = ''
   widgetID.value = window.turnstile.render(containerRef.value, {
     sitekey: props.siteKey,
+    ...(props.action ? { action: props.action, size: 'flexible' as const } : {}),
     theme: 'auto',
     callback: (token: string) => emit('update:modelValue', token || ''),
     'expired-callback': () => emit('update:modelValue', ''),
-    'error-callback': () => emit('update:modelValue', ''),
+    'error-callback': () => {
+      emit('update:modelValue', '')
+      emit('unavailable')
+    },
   })
 }
 
@@ -100,6 +111,7 @@ watch(
 
 onMounted(() => {
   renderWidget().catch(() => {
+    emit('unavailable')
     emit('update:modelValue', '')
   })
 })

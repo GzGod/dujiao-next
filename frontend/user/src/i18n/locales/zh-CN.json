@@ -1,4 +1,12 @@
 {
+  "paymentChallenge": {
+    "title": "支付前安全验证",
+    "code": "请输入图中 6 位数字",
+    "continue": "继续支付",
+    "busy": "正在验证，请勿重复提交。",
+    "failed": "安全验证未完成，请重试。",
+    "cancelled": "已取消本次支付验证。"
+  },
   "storefrontSetup": {
     "title": "分站建站向导",
     "look": "店铺外观",
@@ -1236,7 +1244,9 @@
     }
   },
   "payment": {
-    "qrIssueWaiting": "等待支付渠道确认旧码过期后换码。",
+    "qrIssueWaiting": "支付渠道确认旧码过期后，才能重新获取付款码。已付款请勿重复支付。",
+    "qrReplace": "重新获取付款码",
+    "qrReplaceFailed": "暂时无法获取新付款码，请稍后重试。",
     "qrIssuePaused": "已暂停出码，正在核对付款状态。",
     "ipDeliveryHint": "付款成功。请联系 Telegram 客服，提供订单号领取美国家宽 IP。",
     "inlineGmCashier": "GMwallet 选链与代币收银台",

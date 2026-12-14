@@ -1,4 +1,5 @@
 import i18n from '../i18n'
+import { needsPaymentChallenge, paymentChallengeHeaders } from './paymentChallenge'
 import { isPublicAuthEndpoint } from '../utils/authEndpoints'
 
 export const t = (key: string, params?: Record<string, any>) =>
@@ -90,6 +91,10 @@ function createClient(injectAuth: boolean) {
 
         if (body !== undefined && !(body instanceof FormData)) {
             headers['Content-Type'] = 'application/json'
+        }
+
+        if (needsPaymentChallenge(method, path)) {
+            Object.assign(headers, await paymentChallengeHeaders(baseURL, t))
         }
 
         const controller = new AbortController()

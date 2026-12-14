@@ -30,3 +30,7 @@ export function inlineOrderItems(order: any): any[] {
   if (!order) return []
   return [...(Array.isArray(order.items) ? order.items : []), ...(order.children || []).flatMap(inlineOrderItems)]
 }
+
+export function canRequestReplacement(status: string | undefined, count: number): boolean {
+  return status === 'pending_payment' && (count === 1 || count === 2)
+}

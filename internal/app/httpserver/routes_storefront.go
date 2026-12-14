@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"github.com/dujiao-next/internal/app/container"
 	"github.com/dujiao-next/internal/app/httpserver/middleware"
+	"github.com/dujiao-next/internal/app/httpserver/middleware/paymentchallenge"
 	affiliatebootstrap "github.com/dujiao-next/internal/bootstrap/affiliate"
 	fulfillmentwiring "github.com/dujiao-next/internal/bootstrap/fulfillment"
 	"github.com/dujiao-next/internal/bootstrap/gptupgrade"
@@ -88,11 +89,24 @@ func registerStorefrontRoutes(
 	storefront := apiV1.Group("")
 	storefront.Use(middleware.ResellerTenantMiddleware(c.ResellerDomainResolver))
 	affiliateHandler := affiliatebootstrap.NewStorefrontHandler(c)
+	paymentGate := paymentchallenge.New()
+	challengeLimit := func(prefix string) gin.HandlerFunc {
+		return middleware.RateLimitMiddleware(redisClient, middleware.RateLimitRule{
+			Prefix: prefix, WindowSeconds: 60, MaxRequests: 30,
+		}, middleware.KeyByIP)
+	}
+	verifyLimit := challengeLimit("payment_challenge_verify")
+	storefront.Use(func(ctx *gin.Context) {
+		if paymentchallenge.Required(ctx) {
+			verifyLimit(ctx)
+		}
+	}, paymentGate.Guard)
 
 	// 公开接口
 	public := storefront.Group("/public")
 	{
 		publicconfigtransport.RegisterPublicRoutes(public, publicConfigHandler)
+		public.GET("/payment-challenge", challengeLimit("payment_challenge_issue"), paymentGate.Challenge)
 		public.GET("/reseller-redemption", userResellerHandler.RedemptionSite)
 		public.POST("/redemptions/:operation", middleware.CatalogReadRateLimitMiddleware(redisClient, guestReadRule.Prefix), func(ctx *gin.Context) {
 			lookup, ok := c.OrderStore.(redemptionRiskLookup)

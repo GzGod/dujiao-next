@@ -50,6 +50,7 @@
     <Toast />
     <FloatingSupport v-if="shellReady" />
     <ConfirmDialog />
+    <PaymentChallengeDialog v-if="paymentPrompt" :prompt="paymentPrompt" />
   </div>
 </template>
 
@@ -65,6 +66,8 @@ import Loading from './components/Loading.vue'
 import Toast from './components/Toast.vue'
 import FloatingSupport from './components/FloatingSupport.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
+import PaymentChallengeDialog from './components/captcha/PaymentChallengeDialog.vue'
+import { paymentPrompt, cancelPaymentChallenge } from './api/paymentChallenge'
 import ErrorBoundary from './components/ErrorBoundary.vue'
 import BackToTop from './components/BackToTop.vue'
 import MobileBottomNav from './components/MobileBottomNav.vue'
@@ -82,6 +85,7 @@ useHead({style:()=>{
 }})
 
 const route = useRoute()
+watch(() => route.fullPath, cancelPaymentChallenge)
 useHead({ script: () => {
   const brand = appStore.config?.brand
   const base = String(brand?.site_url || '').replace(/\/$/, '')
