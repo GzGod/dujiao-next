@@ -13,7 +13,7 @@ import (
 func TestProjectionUsesAnonymousTenantScopedPublicReads(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	config := func(c *gin.Context) {
-		c.JSON(200, gin.H{"status_code": 0, "data": gin.H{"brand": gin.H{"site_name": "Shop", "site_url": "https://main.test"}, "currency": "CNY"}})
+		c.JSON(200, gin.H{"status_code": 0, "data": gin.H{"brand": gin.H{"site_name": "Shop", "site_icon": "/uploads/reseller/shop.webp", "site_url": "https://main.test"}, "currency": "CNY"}})
 	}
 	catalog := func(c *gin.Context) {
 		tenant := reseller.TenantOrMain(c.Request.Context())
@@ -43,6 +43,9 @@ func TestProjectionUsesAnonymousTenantScopedPublicReads(t *testing.T) {
 		page, err := renderer(c)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if path == "/" && page.ShareImage != "https://sub.test/uploads/reseller/shop.webp" {
+			t.Fatal(page.ShareImage)
 		}
 		if path == "/orders/private" {
 			if page != nil {

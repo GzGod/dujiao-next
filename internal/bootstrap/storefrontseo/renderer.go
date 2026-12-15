@@ -73,7 +73,11 @@ func New(config, products, product, post gin.HandlerFunc, sources ...gin.Handler
 		category := strings.HasPrefix(path, "/categories/") && strings.Count(path, "/") == 2
 		listing := path == "/blog" || path == "/notice"
 		static := path == "/about" || path == "/terms" || path == "/privacy"
-		if path != "/" && path != "/products" && !detail && !article && !guide && !category && !listing && !static && !buyingHelp {
+		icon := web.IsStoreIcon(path)
+		if icon && tenant.IsMain {
+			return nil, nil
+		}
+		if !icon && path != "/" && path != "/products" && !detail && !article && !guide && !category && !listing && !static && !buyingHelp {
 			return nil, nil
 		}
 		raw, _, err := readConfig(c, "")
@@ -99,6 +103,20 @@ func New(config, products, product, post gin.HandlerFunc, sources ...gin.Handler
 			desc = name + " — 正版 AI 会员自动充值与自助核销平台，极速到账、安全稳定。"
 		}
 		page := &web.Page{Language: lang, Canonical: base + path, Title: name, Description: desc}
+		if !tenant.IsMain && tenant.PrimaryDomain != "" {
+			for _, key := range []string{"site_icon", "site_logo"} {
+				src := strings.TrimSpace(text(brand[key]))
+				src = strings.TrimPrefix(src, base)
+				u, e := url.Parse(src)
+				if e == nil && strings.HasPrefix(src, "/uploads/reseller/") && !strings.Contains(u.Path, "..") && !strings.Contains(u.Path, "\\") {
+					page.ShareImage = base + u.String()
+					break
+				}
+			}
+		}
+		if icon {
+			return page, nil
+		}
 		content := ""
 		if buyingHelp {
 			// These guides describe this shop's services, never a reseller's promises.

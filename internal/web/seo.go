@@ -13,11 +13,20 @@ import (
 // Page is a public, request-scoped HTML projection. Never include account data.
 type Page struct {
 	Title, Description, Canonical, Language, Content string
+	ShareImage                                       string
 	JSONLD                                           string
 	Status                                           int
 	Standalone                                       bool
 	NoIndex                                          bool
 	Redirect                                         string
+}
+
+func IsStoreIcon(path string) bool {
+	switch path {
+	case "/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png":
+		return true
+	}
+	return false
 }
 
 type PageRenderer func(*gin.Context) (*Page, error)
@@ -33,6 +42,11 @@ func renderPage(index []byte, page *Page) []byte {
 	body := titleElement.ReplaceAllLiteral(index, []byte("<title>"+html.EscapeString(page.Title)+"</title>"))
 	body = languageAttribute.ReplaceAllLiteral(body, []byte(`<html lang="`+html.EscapeString(page.Language)+`">`))
 	meta := `<meta name="description" content="` + html.EscapeString(page.Description) + `"><link rel="canonical" href="` + html.EscapeString(page.Canonical) + `"><meta property="og:title" content="` + html.EscapeString(page.Title) + `"><meta property="og:description" content="` + html.EscapeString(page.Description) + `"><meta property="og:url" content="` + html.EscapeString(page.Canonical) + `">`
+	if page.ShareImage != "" {
+		image := html.EscapeString(page.ShareImage)
+		body = bytes.Replace(body, []byte(`<link rel="icon" href="data:," />`), nil, 1)
+		meta += `<link rel="icon" href="` + image + `"><link rel="apple-touch-icon" href="` + image + `"><meta property="og:image" content="` + image + `"><meta name="twitter:card" content="summary"><meta name="twitter:image" content="` + image + `">`
+	}
 	if page.Status == http.StatusNotFound || page.NoIndex {
 		meta += `<meta name="robots" content="noindex">`
 	}

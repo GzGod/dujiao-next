@@ -202,6 +202,18 @@ func RegisterUserWithFrontend(r *gin.Engine, fsys fs.FS, frontend func(*gin.Cont
 			serveUserIndex(c, indexCached, renderer)
 			return
 		}
+		if renderer != nil && IsStoreIcon(c.Request.URL.Path) {
+			page, err := renderer(c)
+			if err != nil || page != nil {
+				c.Header("Cache-Control", "no-store")
+				if err != nil || page.ShareImage == "" {
+					c.Status(http.StatusNotFound)
+				} else {
+					c.Redirect(http.StatusFound, page.ShareImage)
+				}
+				return
+			}
+		}
 		if hasFile(fsys, fp) {
 			serveAsset(c, fileServer, fp)
 			return

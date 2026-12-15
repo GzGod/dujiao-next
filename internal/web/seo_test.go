@@ -71,3 +71,37 @@ func TestPrivateHTMLResponsesNeverAdvertiseIndexing(t *testing.T) {
 		t.Error("public catalog blocked")
 	}
 }
+
+func TestTenantShareIcon(t *testing.T) {
+	const img = "https://sub.test/uploads/reseller/shop.webp"
+	r := gin.New()
+	files := fstest.MapFS{"index.html": {Data: []byte(`<head><link rel="icon" href="data:," /></head>`)}, "favicon.ico": {Data: []byte("main")}}
+	if err := RegisterUser(r, files, func(c *gin.Context) (*Page, error) {
+		switch c.Request.Host {
+		case "sub.test":
+			return &Page{ShareImage: img}, nil
+		case "empty.test":
+			return &Page{}, nil
+		}
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		url    string
+		status int
+		want   string
+	}{
+		{"https://sub.test/", 200, `name="twitter:image" content="` + img},
+		{"https://sub.test/", 200, `property="og:image" content="` + img},
+		{"https://sub.test/favicon.ico", 302, img},
+		{"https://empty.test/favicon.ico", 404, ""},
+		{"https://main.test/favicon.ico", 200, "main"},
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", tc.url, nil))
+		if w.Code != tc.status || !strings.Contains(w.Body.String()+w.Header().Get("Location"), tc.want) {
+			t.Fatal(tc.url, w.Code, w.Body.String())
+		}
+	}
+}
