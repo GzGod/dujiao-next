@@ -1,0 +1,10 @@
+[Unit]
+Description=Sync verified AIshop storefronts to Turnstile
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/root/aishop-turnstile-sync.env
+ExecStart=/usr/bin/python3 -I /usr/local/lib/aishop-turnstile-sync/sync.py
+UMask=0077
+TimeoutStartSec=0
